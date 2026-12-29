@@ -1,0 +1,6 @@
+{
+  "name": "Météo Auto",
+  "description": "Application météo inspirée de Google Pixel Weather, conçue pour mobile et Android Auto avec prévisions horaires, 10 jours, radar et indices routiers en direct.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

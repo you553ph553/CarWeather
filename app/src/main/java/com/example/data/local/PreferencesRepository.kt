@@ -1,0 +1,93 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.DefaultCities
+import com.example.data.model.SavedCity
+import com.example.data.model.TemperatureUnit
+import com.example.data.model.WeatherPreferences
+import com.example.data.model.WindUnit
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.weatherDataStore: DataStore<Preferences> by preferencesDataStore(name = "meteo_auto_prefs")
+
+class PreferencesRepository(private val context: Context) {
+
+    private val moshi = Moshi.Builder()
+        .addLast(KotlinJsonAdapterFactory())
+        .build()
+
+    private val cityListType = Types.newParameterizedType(List::class.java, SavedCity::class.java)
+    private val cityListAdapter = moshi.adapter<List<SavedCity>>(cityListType)
+
+    private object Keys {
+        val SAVED_CITIES_JSON = stringPreferencesKey("saved_cities_json")
+        val SELECTED_CITY_ID = stringPreferencesKey("selected_city_id")
+        val TEMP_UNIT = stringPreferencesKey("temp_unit")
+        val WIND_UNIT = stringPreferencesKey("wind_unit")
+    }
+
+    val preferencesFlow: Flow<WeatherPreferences> = context.weatherDataStore.data.map { prefs ->
+        val rawCities = prefs[Keys.SAVED_CITIES_JSON]
+        val parsedCities = runCatching {
+            if (!rawCities.isNullOrBlank()) cityListAdapter.fromJson(rawCities) else null
+        }.getOrNull().takeIf { !it.isNullOrEmpty() } ?: DefaultCities.all
+
+        val selectedId = prefs[Keys.SELECTED_CITY_ID]
+            ?.takeIf { id -> parsedCities.any { it.id == id } }
+            ?: parsedCities.first().id
+
+        val tempUnit = if (prefs[Keys.TEMP_UNIT] == TemperatureUnit.FAHRENHEIT.name) {
+            TemperatureUnit.FAHRENHEIT
+        } else {
+            TemperatureUnit.CELSIUS
+        }
+
+        val windUnit = if (prefs[Keys.WIND_UNIT] == WindUnit.MPH.name) {
+            WindUnit.MPH
+        } else {
+            WindUnit.KMH
+        }
+
+        WeatherPreferences(
+            savedCities = parsedCities,
+            selectedCityId = selectedId,
+            tempUnit = tempUnit,
+            windUnit = windUnit
+        )
+    }
+
+    suspend fun saveCities(cities: List<SavedCity>, selectedCityId: String) {
+        val json = cityListAdapter.toJson(cities)
+        context.weatherDataStore.edit { prefs ->
+            prefs[Keys.SAVED_CITIES_JSON] = json
+            prefs[Keys.SELECTED_CITY_ID] = selectedCityId
+        }
+    }
+
+    suspend fun selectCity(cityId: String) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[Keys.SELECTED_CITY_ID] = cityId
+        }
+    }
+
+    suspend fun setTempUnit(unit: TemperatureUnit) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[Keys.TEMP_UNIT] = unit.name
+        }
+    }
+
+    suspend fun setWindUnit(unit: WindUnit) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[Keys.WIND_UNIT] = unit.name
+        }
+    }
+}
