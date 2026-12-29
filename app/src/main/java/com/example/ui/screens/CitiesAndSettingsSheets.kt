@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -43,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -62,20 +62,16 @@ import com.example.data.model.TemperatureUnit
 import com.example.data.model.WeatherSnapshot
 import com.example.data.model.WindUnit
 import com.example.data.repository.WeatherFormatters
-import com.example.ui.components.GlassWeatherCard
 import com.example.ui.components.PixelWeatherIcon
-import com.example.ui.components.PrecipitationRadarPanel
 import com.example.ui.theme.AutoAccentBlue
 import com.example.ui.theme.AutoAccentBlueContainer
 import com.example.ui.theme.AutoCockpitBg
 import com.example.ui.theme.AutoSurfaceCard
 import com.example.ui.theme.ExpressiveShapes
-import com.example.ui.theme.IconRainBlue
 import com.example.ui.theme.OnSkyPrimary
 import com.example.ui.theme.OnSkySecondary
 import com.example.ui.theme.OnSkyTertiary
 import com.example.ui.theme.OutfitFontFamily
-import com.example.ui.theme.ScallopedCookieShape
 import com.example.ui.theme.toPalette
 
 @Composable
@@ -113,7 +109,6 @@ fun CitiesManagerScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {
-            // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -163,16 +158,10 @@ fun CitiesManagerScreen(
                 }
             }
 
-            // Search Pill Bar
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                placeholder = {
-                    Text(
-                        text = "Rechercher une ville...",
-                        color = OnSkyTertiary
-                    )
-                },
+                placeholder = { Text(text = "Rechercher une ville...", color = OnSkyTertiary) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Search,
@@ -322,8 +311,8 @@ fun CitiesManagerScreen(
                                 shape = cardShape,
                                 color = Color.Black.copy(alpha = 0.18f),
                                 border = BorderStroke(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.22f)
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) Color.White.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.22f)
                                 )
                             ) {
                                 Row(
@@ -381,14 +370,14 @@ fun CitiesManagerScreen(
                                         if (snap != null) {
                                             PixelWeatherIcon(
                                                 visualType = snap.condition.visualType,
-                                                modifier = Modifier.size(38.dp)
+                                                modifier = Modifier.size(40.dp)
                                             )
                                             Text(
                                                 text = WeatherFormatters.formatTemp(snap.currentTempC, tempUnit),
                                                 style = MaterialTheme.typography.displaySmall.copy(
                                                     fontFamily = OutfitFontFamily,
                                                     fontWeight = FontWeight.Normal,
-                                                    fontSize = 38.sp
+                                                    fontSize = 40.sp
                                                 ),
                                                 color = OnSkyPrimary
                                             )
@@ -423,143 +412,13 @@ fun CitiesManagerScreen(
 }
 
 @Composable
-fun RadarFullScreen(
-    snapshot: WeatherSnapshot,
-    onClose: () -> Unit
-) {
-    BackHandler(onBack = onClose)
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0A1424), Color(0xFF0F1E33), AutoCockpitBg)
-                )
-            )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier.testTag("radar_back_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Retour",
-                        tint = OnSkyPrimary
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-                Column {
-                    Text(
-                        text = "Radar météo",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = OnSkyPrimary
-                    )
-                    Text(
-                        text = snapshot.city.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OnSkySecondary
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
-            ) {
-                item {
-                    PrecipitationRadarPanel(
-                        cityName = snapshot.city.name,
-                        latitude = snapshot.city.latitude,
-                        longitude = snapshot.city.longitude,
-                        hourly = snapshot.hourly,
-                        containerColor = AutoSurfaceCard,
-                        borderColor = Color.White.copy(alpha = 0.14f)
-                    )
-                }
-                item {
-                    GlassWeatherCard(
-                        containerColor = AutoSurfaceCard,
-                        borderColor = Color.White.copy(alpha = 0.14f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = "Risque de pluie sur 12 heures",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = OnSkyPrimary
-                            )
-                            snapshot.hourly.take(12).forEach { hour ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Text(
-                                        text = hour.hourLabel,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = OnSkySecondary,
-                                        modifier = Modifier.width(52.dp)
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(10.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(Color.White.copy(alpha = 0.1f))
-                                    ) {
-                                        val frac = (hour.precipitationProb / 100f).coerceIn(0f, 1f)
-                                        if (frac > 0f) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth(frac)
-                                                    .height(10.dp)
-                                                    .clip(RoundedCornerShape(50))
-                                                    .background(IconRainBlue)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = "${hour.precipitationProb}%",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = OutfitFontFamily),
-                                        color = OnSkyPrimary,
-                                        modifier = Modifier.width(40.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 fun SettingsOverlayScreen(
     tempUnit: TemperatureUnit,
     windUnit: WindUnit,
+    isInputDebugEnabled: Boolean,
     onSetTempUnit: (TemperatureUnit) -> Unit,
     onSetWindUnit: (WindUnit) -> Unit,
+    onToggleInputDebug: () -> Unit,
     onClose: () -> Unit
 ) {
     BackHandler(onBack = onClose)
@@ -669,12 +528,37 @@ fun SettingsOverlayScreen(
                     }
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Mode debug entrées voiture",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = OnSkyPrimary
+                        )
+                        Text(
+                            text = "Affiche à l'écran chaque événement molette, DPAD et volant reçu.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OnSkySecondary
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = isInputDebugEnabled,
+                        onCheckedChange = { onToggleInputDebug() },
+                        modifier = Modifier.testTag("settings_debug_switch")
+                    )
+                }
+
                 Surface(
                     color = Color.White.copy(alpha = 0.08f),
                     shape = ExpressiveShapes.CardStandard
                 ) {
                     Text(
-                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Material You 2027\nCompatible Android Auto : service Car App Library dédié (catégorie Météo) et cockpit intégré.",
+                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Navigation molette rotative, DPAD, volant & Car App Library.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = OnSkySecondary,
                         modifier = Modifier.padding(14.dp)

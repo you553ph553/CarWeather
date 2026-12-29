@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,7 +28,6 @@ import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Grain
-import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -38,9 +40,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -103,19 +108,33 @@ fun GlassWeatherCard(
     borderColor: Color,
     modifier: Modifier = Modifier,
     shape: Shape = ExpressiveShapes.CardStandard,
+    focused: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.03f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "focus_scale"
+    )
+    val effectiveBorder = if (focused) {
+        BorderStroke(3.dp, ExpressiveCyan)
+    } else {
+        BorderStroke(1.dp, borderColor)
+    }
+    val effectiveBg = if (focused) containerColor.copy(alpha = 0.92f) else containerColor
+
     val baseMod = modifier
+        .scale(scale)
         .clip(shape)
         .let { if (onClick != null) it.clickable(onClick = onClick) else it }
 
     Surface(
         modifier = baseMod,
         shape = shape,
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+        color = effectiveBg,
+        border = effectiveBorder,
         tonalElevation = 0.dp
     ) {
         Box(modifier = Modifier.padding(contentPadding)) {
@@ -201,7 +220,6 @@ fun DrivingAdvisoryBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // M3 Expressive scalloped cookie icon badge
             Box(
                 modifier = Modifier
                     .size(46.dp)
@@ -243,9 +261,18 @@ fun HourlyForecastCard(
     tempUnit: TemperatureUnit,
     containerColor: Color,
     borderColor: Color,
-    onOpenRadar: () -> Unit,
+    focusedIndex: Int? = null,
+    onItemClick: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(focusedIndex) {
+        if (focusedIndex != null && focusedIndex in hourly.indices) {
+            listState.animateScrollToItem(focusedIndex)
+        }
+    }
+
     GlassWeatherCard(
         containerColor = containerColor,
         borderColor = borderColor,
@@ -261,102 +288,83 @@ fun HourlyForecastCard(
                     icon = Icons.Rounded.WbSunny,
                     title = "Prévisions horaires",
                     tint = ExpressiveSunAmber,
-                    iconBg = ExpressiveSunAmber.copy(alpha = 0.18f),
-                    trailing = {
-                        Surface(
-                            modifier = Modifier
-                                .clip(ExpressiveShapes.Pill)
-                                .clickable(onClick = onOpenRadar),
-                            shape = ExpressiveShapes.Pill,
-                            color = IconRainBlue.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, IconRainBlue.copy(alpha = 0.42f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Radar,
-                                    contentDescription = null,
-                                    tint = IconRainBlue,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Radar",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = IconRainBlue
-                                )
-                            }
-                        }
-                    }
+                    iconBg = ExpressiveSunAmber.copy(alpha = 0.18f)
                 )
             }
             Spacer(Modifier.height(14.dp))
             LazyRow(
+                state = listState,
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 itemsIndexed(hourly) { index, item ->
                     val isNow = index == 0
+                    val isFocused = focusedIndex == index
                     val visual = WmoWeatherMapper.map(item.weatherCode, item.isDay).visualType
-                    Column(
+                    Surface(
                         modifier = Modifier
-                            .width(68.dp)
+                            .width(72.dp)
                             .clip(RoundedCornerShape(26.dp))
-                            .background(
-                                if (isNow) Brush.verticalGradient(
-                                    listOf(Color(0x4DFFFFFF), Color(0x28FFFFFF))
-                                ) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-                            )
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .let {
+                                if (onItemClick != null) it.clickable { onItemClick(index) } else it
+                            },
+                        shape = RoundedCornerShape(26.dp),
+                        color = when {
+                            isFocused -> Color(0x527ADDF5)
+                            isNow -> Color(0x40FFFFFF)
+                            else -> Color.Transparent
+                        },
+                        border = if (isFocused) BorderStroke(2.5.dp, ExpressiveCyan) else null
                     ) {
-                        Text(
-                            text = item.hourLabel,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isNow) FontWeight.Bold else FontWeight.SemiBold
-                            ),
-                            color = if (isNow) OnSkyPrimary else OnSkySecondary,
-                            maxLines = 1
-                        )
-                        PixelWeatherIcon(
-                            visualType = visual,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Text(
-                            text = WeatherFormatters.formatTemp(item.tempC, tempUnit),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = OutfitFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = OnSkyPrimary
-                        )
-                        if (item.precipitationProb >= 10) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(ExpressiveShapes.Pill)
-                                    .background(IconRainBlue.copy(alpha = 0.22f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "${item.precipitationProb}%",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = IconRainBlue,
-                                    maxLines = 1
-                                )
+                        Column(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = item.hourLabel,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isNow || isFocused) FontWeight.Bold else FontWeight.SemiBold
+                                ),
+                                color = if (isNow || isFocused) OnSkyPrimary else OnSkySecondary,
+                                maxLines = 1
+                            )
+                            PixelWeatherIcon(
+                                visualType = visual,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = WeatherFormatters.formatTemp(item.tempC, tempUnit),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = OnSkyPrimary
+                            )
+                            if (item.precipitationProb >= 10) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(ExpressiveShapes.Pill)
+                                        .background(IconRainBlue.copy(alpha = 0.22f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "${item.precipitationProb}%",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = IconRainBlue,
+                                        maxLines = 1
+                                    )
+                                }
+                            } else {
+                                Spacer(Modifier.height(16.dp))
                             }
-                        } else {
-                            Spacer(Modifier.height(16.dp))
                         }
                     }
                 }
             }
-            // M3 Expressive smooth temperature trend sparkline across the next 10 hours
             if (hourly.size >= 4) {
                 Spacer(Modifier.height(12.dp))
                 HourlyTemperatureSparkline(
@@ -419,7 +427,6 @@ private fun HourlyTemperatureSparkline(
             ),
             style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
         )
-        // Highlight current point with glowing ring
         drawCircle(Color.White.copy(alpha = 0.35f), radius = 6.dp.toPx(), center = points.first())
         drawCircle(Color.White, radius = 3.5.dp.toPx(), center = points.first())
     }
@@ -432,6 +439,8 @@ fun DailyForecastCard(
     tempUnit: TemperatureUnit,
     containerColor: Color,
     borderColor: Color,
+    focusedIndex: Int? = null,
+    onRowClick: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (daily.isEmpty()) return
@@ -445,84 +454,98 @@ fun DailyForecastCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("daily_forecast_card"),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            CardSectionHeader(
-                icon = Icons.Rounded.WbTwilight,
-                title = "Prévisions sur 10 jours",
-                tint = ExpressiveCyan,
-                iconBg = ExpressiveCyan.copy(alpha = 0.16f)
-            )
+            Box(modifier = Modifier.padding(horizontal = 6.dp)) {
+                CardSectionHeader(
+                    icon = Icons.Rounded.WbTwilight,
+                    title = "Prévisions sur 10 jours",
+                    tint = ExpressiveCyan,
+                    iconBg = ExpressiveCyan.copy(alpha = 0.16f)
+                )
+            }
             Spacer(Modifier.height(10.dp))
             daily.forEachIndexed { index, day ->
+                val isFocused = focusedIndex == index
                 val visual = WmoWeatherMapper.map(day.weatherCode, true).visualType
-                Row(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(RoundedCornerShape(18.dp))
+                        .let { if (onRowClick != null) it.clickable { onRowClick(index) } else it },
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isFocused) Color(0x457ADDF5) else Color.Transparent,
+                    border = if (isFocused) BorderStroke(2.5.dp, ExpressiveCyan) else null
                 ) {
-                    Text(
-                        text = day.dayLabel,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = if (index == 0) FontWeight.Bold else FontWeight.SemiBold
-                        ),
-                        color = OnSkyPrimary,
-                        modifier = Modifier.width(50.dp),
-                        maxLines = 1
-                    )
-                    Column(
-                        modifier = Modifier.width(46.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        PixelWeatherIcon(
-                            visualType = visual,
-                            modifier = Modifier.size(30.dp)
-                        )
-                        if (day.precipitationProb >= 15) {
-                            Text(
-                                text = "${day.precipitationProb}%",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = IconRainBlue,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                    Text(
-                        text = WeatherFormatters.formatTemp(day.tempMinC, tempUnit),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = OnSkySecondary,
-                        modifier = Modifier.width(38.dp)
-                    )
-                    TemperatureRangeBar(
-                        dayMin = day.tempMinC,
-                        dayMax = day.tempMaxC,
-                        overallMin = overallMin,
-                        overallMax = overallMax,
-                        currentTemp = if (index == 0) currentTempC else null,
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(8.dp)
-                            .padding(horizontal = 6.dp)
-                    )
-                    Text(
-                        text = WeatherFormatters.formatTemp(day.tempMaxC, tempUnit),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = OnSkyPrimary,
-                        modifier = Modifier.width(38.dp)
-                    )
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = day.dayLabel,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = if (index == 0 || isFocused) FontWeight.Bold else FontWeight.SemiBold
+                            ),
+                            color = OnSkyPrimary,
+                            modifier = Modifier.width(50.dp),
+                            maxLines = 1
+                        )
+                        Column(
+                            modifier = Modifier.width(46.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            PixelWeatherIcon(
+                                visualType = visual,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            if (day.precipitationProb >= 15) {
+                                Text(
+                                    text = "${day.precipitationProb}%",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = IconRainBlue,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Text(
+                            text = WeatherFormatters.formatTemp(day.tempMinC, tempUnit),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = OnSkySecondary,
+                            modifier = Modifier.width(38.dp)
+                        )
+                        TemperatureRangeBar(
+                            dayMin = day.tempMinC,
+                            dayMax = day.tempMaxC,
+                            overallMin = overallMin,
+                            overallMax = overallMax,
+                            currentTemp = if (index == 0) currentTempC else null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(8.dp)
+                                .padding(horizontal = 6.dp)
+                        )
+                        Text(
+                            text = WeatherFormatters.formatTemp(day.tempMaxC, tempUnit),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = OnSkyPrimary,
+                            modifier = Modifier.width(38.dp)
+                        )
+                    }
                 }
-                if (index < daily.lastIndex) {
+                if (index < daily.lastIndex && !isFocused) {
                     HorizontalDivider(
                         color = Color.White.copy(alpha = 0.10f),
-                        thickness = 1.dp
+                        thickness = 1.dp,
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
             }
@@ -590,7 +613,6 @@ fun BentoMetricsGrid(
     borderColor: Color,
     modifier: Modifier = Modifier
 ) {
-    // M3 Expressive connected cluster rhythm: 6.dp tight inner gaps + asymmetrical outer/inner corners
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -956,7 +978,6 @@ fun UvIndexCard(
                     color = OnSkySecondary
                 )
             }
-            // Chunky M3 Expressive capsule gauge
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()

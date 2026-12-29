@@ -96,6 +96,7 @@ fun PixelWeatherMobileScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // Vivid full-bleed atmospheric sky backdrop + animated weather effects
         Crossfade(
             targetState = skyMood,
             label = "sky_background"
@@ -131,9 +132,9 @@ fun PixelWeatherMobileScreen(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            palette.scrimTop,
+                            palette.scrimTop.copy(alpha = 0.34f),
                             Color.Transparent,
-                            palette.scrimBottom
+                            palette.scrimBottom.copy(alpha = 0.56f)
                         )
                     )
                 )
@@ -144,7 +145,6 @@ fun PixelWeatherMobileScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // M3 Expressive Floating Pill Toolbar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -201,7 +201,6 @@ fun PixelWeatherMobileScreen(
                     }
                 }
 
-                // Connected pill cluster for Refresh & Units
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Surface(
                         shape = ExpressiveShapes.ClusterLeft,
@@ -304,7 +303,6 @@ fun PixelWeatherMobileScreen(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Material You 2027 Expressive Hero Section
                         item {
                             Column(
                                 modifier = Modifier
@@ -351,6 +349,7 @@ fun PixelWeatherMobileScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
+                                        // +20% larger hero temperature (108sp -> 130sp)
                                         Text(
                                             text = WeatherFormatters.formatTemp(
                                                 snapshot.currentTempC,
@@ -359,9 +358,9 @@ fun PixelWeatherMobileScreen(
                                             style = MaterialTheme.typography.displayLarge.copy(
                                                 fontFamily = OutfitFontFamily,
                                                 fontWeight = FontWeight.Medium,
-                                                fontSize = 108.sp,
-                                                lineHeight = 98.sp,
-                                                letterSpacing = (-5).sp
+                                                fontSize = 130.sp,
+                                                lineHeight = 118.sp,
+                                                letterSpacing = (-5.5).sp
                                             ),
                                             color = OnSkyPrimary
                                         )
@@ -374,7 +373,6 @@ fun PixelWeatherMobileScreen(
                                             color = OnSkyPrimary
                                         )
                                         Spacer(Modifier.height(8.dp))
-                                        // Connected expressive pill badges for Feels Like & High/Low
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Surface(
                                                 shape = ExpressiveShapes.ClusterLeft,
@@ -401,13 +399,13 @@ fun PixelWeatherMobileScreen(
                                         }
                                     }
 
-                                    // Animated hero weather icon framed in a soft scalloped Material You 2027 cookie halo
+                                    // +20% larger hero weather icon & scalloped halo (124dp -> 148dp, icon 92dp -> 110dp)
                                     Box(
                                         modifier = Modifier
-                                            .size(124.dp)
+                                            .size(148.dp)
                                             .background(
                                                 brush = Brush.radialGradient(
-                                                    listOf(Color(0x36FFFFFF), Color(0x14FFFFFF))
+                                                    listOf(Color(0x40FFFFFF), Color(0x18FFFFFF))
                                                 ),
                                                 shape = ScallopedCookieShape(lobes = 10, innerRadiusRatio = 0.88f)
                                             ),
@@ -417,14 +415,13 @@ fun PixelWeatherMobileScreen(
                                             visualType = snapshot.condition.visualType,
                                             contentDescriptionText = "Icône météo actuelle",
                                             animated = true,
-                                            modifier = Modifier.size(92.dp)
+                                            modifier = Modifier.size(110.dp)
                                         )
                                     }
                                 }
 
                                 Spacer(Modifier.height(12.dp))
 
-                                // Page indicator dots
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.Center,
@@ -455,15 +452,13 @@ fun PixelWeatherMobileScreen(
                             )
                         }
 
-                        // Connected M3 Expressive Hourly + 10-Day forecast cluster
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 HourlyForecastCard(
                                     hourly = snapshot.hourly,
                                     tempUnit = uiState.preferences.tempUnit,
                                     containerColor = palette.cardColor,
-                                    borderColor = palette.cardBorder,
-                                    onOpenRadar = { onOpenModal(ActiveModal.RADAR) }
+                                    borderColor = palette.cardBorder
                                 )
                                 DailyForecastCard(
                                     daily = snapshot.daily,

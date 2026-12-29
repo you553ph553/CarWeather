@@ -1,7 +1,11 @@
 package com.example.car
 
+import android.content.Intent
+import androidx.activity.OnBackPressedCallback
 import androidx.car.app.CarContext
+import androidx.car.app.CarToast
 import androidx.car.app.Screen
+import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
@@ -9,12 +13,14 @@ import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
+import androidx.car.app.model.ParkedOnlyOnClickListener
 import androidx.car.app.model.Row
 import androidx.car.app.model.SectionedItemList
 import androidx.car.app.model.Template
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.example.MainActivity
 import com.example.data.model.DrivingRisk
 import com.example.data.model.SavedCity
 import com.example.data.model.WeatherPreferences
@@ -25,6 +31,10 @@ import com.example.data.repository.WeatherRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/**
+ * Primary Android Auto screen using [PaneTemplate] so every control (ActionStrip + Pane actions)
+ * is natively navigable with rotary controllers (Skoda Swing 3, MMI, iDrive) and D-pad nudges.
+ */
 class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
 
     private val repository = WeatherRepository.getInstance(carContext)
@@ -34,6 +44,21 @@ class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
     private var errorMessage: String? = null
 
     init {
+        // Explicit back-press callback for consistent physical BACK button behavior
+        carContext.onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (screenManager.stackSize > 1) {
+                        screenManager.pop()
+                    } else {
+                        isEnabled = false
+                        carContext.onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        )
+
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 loadWeather(forceRefresh = false)
@@ -69,6 +94,7 @@ class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
         val currentPrefs = prefs
         val data = snapshot
 
+        // Short labels keep rotary focus order clear and readable at a glance
         val actionStrip = ActionStrip.Builder()
             .addAction(
                 Action.Builder()
@@ -84,6 +110,21 @@ class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
                     .setOnClickListener {
                         loadWeather(forceRefresh = true)
                     }
+                    .build()
+            )
+            .addAction(
+                Action.Builder()
+                    .setTitle("Mobile")
+                    // ParkedOnlyOnClickListener enforces driving-safety rules when opening the phone app
+                    .setOnClickListener(
+                        ParkedOnlyOnClickListener.create {
+                            val launch = Intent(carContext, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                            }
+                            carContext.startActivity(launch)
+                            CarToast.makeText(carContext, "Ouverture sur téléphone", CarToast.LENGTH_SHORT).show()
+                        }
+                    )
                     .build()
             )
             .build()
@@ -103,6 +144,7 @@ class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
                 val windDir = WeatherFormatters.compassDirectionFr(data.windDirectionDeg)
                 val advisory = data.drivingAdvisory
 
+                // Keep Pane rows concise and non-nested (max 4 rows, safe for CarUxRestrictions)
                 paneBuilder.addRow(
                     Row.Builder()
                         .setTitle("$temp  •  ${data.condition.labelFr}")
@@ -150,7 +192,7 @@ class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
                 paneBuilder.addRow(
                     Row.Builder()
                         .setTitle(errorMessage ?: "Météo indisponible")
-                        .addText("Touchez Réessayer pour actualiser.")
+                        .addText("Validez Réessayer pour actualiser.")
                         .build()
                 )
                 paneBuilder.addAction(
@@ -171,27 +213,56 @@ class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
     }
 }
 
+/**
+ * Rotary-safe forecast screen respecting [ConstraintManager.CONTENT_LIMIT_TYPE_LIST] limits.
+ */
 class WeatherCarForecastScreen(
     carContext: CarContext,
     private val snapshot: WeatherSnapshot,
     private val prefs: WeatherPreferences
 ) : Screen(carContext) {
 
+    init {
+        carContext.onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    screenManager.pop()
+                }
+            }
+        )
+    }
+
     override fun onGetTemplate(): Template {
+        val listLimit = runCatching {
+            carContext.getCarService(ConstraintManager::class.java)
+                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
+        }.getOrDefault(6).coerceAtLeast(4)
+
+        val hourlyCount = (listLimit / 2).coerceIn(3, 6)
+        val dailyCount = (listLimit - hourlyCount).coerceIn(2, 5)
+
         val hourlyListBuilder = ItemList.Builder()
-        snapshot.hourly.take(6).forEach { hour ->
+        snapshot.hourly.take(hourlyCount).forEach { hour ->
             val info = WmoWeatherMapper.map(hour.weatherCode, hour.isDay)
             val temp = WeatherFormatters.formatTemp(hour.tempC, prefs.tempUnit)
             hourlyListBuilder.addItem(
                 Row.Builder()
                     .setTitle("${hour.hourLabel}  —  $temp")
                     .addText("${info.labelFr}  •  Pluie ${hour.precipitationProb}%")
+                    .setOnClickListener {
+                        CarToast.makeText(
+                            carContext,
+                            "${hour.hourLabel} : $temp (${info.labelFr})",
+                            CarToast.LENGTH_SHORT
+                        ).show()
+                    }
                     .build()
             )
         }
 
         val dailyListBuilder = ItemList.Builder()
-        snapshot.daily.take(5).forEach { day ->
+        snapshot.daily.take(dailyCount).forEach { day ->
             val info = WmoWeatherMapper.map(day.weatherCode, true)
             val maxT = WeatherFormatters.formatTemp(day.tempMaxC, prefs.tempUnit)
             val minT = WeatherFormatters.formatTemp(day.tempMinC, prefs.tempUnit)
@@ -199,6 +270,13 @@ class WeatherCarForecastScreen(
                 Row.Builder()
                     .setTitle("${day.dayLabel}  —  $minT / $maxT")
                     .addText("${info.labelFr}  •  Pluie ${day.precipitationProb}%")
+                    .setOnClickListener {
+                        CarToast.makeText(
+                            carContext,
+                            "${day.dayLabel} : $minT / $maxT",
+                            CarToast.LENGTH_SHORT
+                        ).show()
+                    }
                     .build()
             )
         }
@@ -212,6 +290,9 @@ class WeatherCarForecastScreen(
     }
 }
 
+/**
+ * Rotary-navigable city selector screen. Single rotation step moves between rows; press selects.
+ */
 class WeatherCarCitiesScreen(carContext: CarContext) : Screen(carContext) {
 
     private val repository = WeatherRepository.getInstance(carContext)
@@ -219,6 +300,15 @@ class WeatherCarCitiesScreen(carContext: CarContext) : Screen(carContext) {
     private var selectedId: String = ""
 
     init {
+        carContext.onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    screenManager.pop()
+                }
+            }
+        )
+
         lifecycleScope.launch {
             val prefs = repository.preferencesFlow.first()
             cities = prefs.savedCities
@@ -228,8 +318,13 @@ class WeatherCarCitiesScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     override fun onGetTemplate(): Template {
+        val maxItems = runCatching {
+            carContext.getCarService(ConstraintManager::class.java)
+                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
+        }.getOrDefault(6).coerceAtMost(6)
+
         val listBuilder = ItemList.Builder()
-        cities.take(6).forEach { city ->
+        cities.take(maxItems).forEach { city ->
             val marker = if (city.id == selectedId) " (Active)" else ""
             val subtitle = listOfNotNull(
                 city.region.takeIf { it.isNotBlank() },
