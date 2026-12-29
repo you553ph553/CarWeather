@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -41,7 +42,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Grain
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationCity
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
@@ -56,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,11 +97,16 @@ import com.example.ui.components.PixelWeatherIcon
 import com.example.ui.theme.AutoAccentBlue
 import com.example.ui.theme.AutoAccentBlueContainer
 import com.example.ui.theme.AutoCockpitBg
-import com.example.ui.theme.AutoRailBg
+import com.example.ui.theme.ExpressiveBlueLight
+import com.example.ui.theme.ExpressiveBlueLightContainer
 import com.example.ui.theme.ExpressiveCyan
 import com.example.ui.theme.ExpressiveShapes
 import com.example.ui.theme.ExpressiveSunAmber
 import com.example.ui.theme.IconRainBlue
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.OnLightPrimary
+import com.example.ui.theme.OnLightSecondary
+import com.example.ui.theme.OnLightTertiary
 import com.example.ui.theme.OnSkyPrimary
 import com.example.ui.theme.OnSkySecondary
 import com.example.ui.theme.OnSkyTertiary
@@ -123,6 +132,7 @@ fun AutoCockpitScreen(
     onSelectTab: (AutoNavTab) -> Unit,
     onSelectCity: (SavedCity) -> Unit,
     onRefresh: () -> Unit,
+    onToggleTheme: () -> Unit,
     onToggleDebug: () -> Unit,
     onFocusZoneClick: (AutoFocusZone, Int) -> Unit,
     onExitAutoMode: () -> Unit,
@@ -132,19 +142,25 @@ fun AutoCockpitScreen(
         BackHandler(onBack = onExitAutoMode)
     }
 
+    val isDark = LocalIsDarkTheme.current
     val snapshot = uiState.selectedSnapshot
     val skyMood = snapshot?.condition?.skyMood ?: SkyMood.SUNNY_DAY
-    val palette = skyMood.toPalette()
+    val palette = skyMood.toPalette(isDark)
+    val primaryInk = palette.textPrimary
+    val secondaryInk = palette.textSecondary
+    val focusAccent = if (isDark) ExpressiveCyan else Color(0xFF007DA6)
+    val accentBlue = if (isDark) AutoAccentBlue else ExpressiveBlueLight
+    val accentBlueContainer = if (isDark) AutoAccentBlueContainer.copy(alpha = 0.85f) else ExpressiveBlueLightContainer.copy(alpha = 0.90f)
     val focus = uiState.autoFocus
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AutoCockpitBg)
+            .background(if (isDark) AutoCockpitBg else Color(0xFFEAF3FC))
     ) {
         // Rich, vividly visible live weather background image integrated across the entire cockpit
         Crossfade(targetState = skyMood, label = "auto_sky_bg") { mood ->
-            val p = mood.toPalette()
+            val p = mood.toPalette(isDark)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -170,17 +186,25 @@ fun AutoCockpitScreen(
             AmbientWeatherLayer(visualType = snapshot.condition.visualType)
         }
 
-        // Balanced atmospheric gradient scrim keeping the sky art rich AND text ultra-legible
+        // Balanced atmospheric gradient scrim keeping the sky art rich AND text ultra-legible in Dark & Light mode
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
-                        colors = listOf(
-                            Color(0x8A071226),
-                            Color(0x450A1830),
-                            Color(0x70071226)
-                        )
+                        colors = if (isDark) {
+                            listOf(
+                                Color(0x70071226),
+                                Color(0x360A1830),
+                                Color(0x5E071226)
+                            )
+                        } else {
+                            listOf(
+                                Color(0x66FFFFFF),
+                                Color(0x28EDF5FF),
+                                Color(0x4DE6F0FC)
+                            )
+                        }
                     )
                 )
         )
@@ -197,6 +221,7 @@ fun AutoCockpitScreen(
                     selectedTab = uiState.selectedAutoTab,
                     focusZone = focus.zone,
                     focusedSidebarIndex = focus.sidebarIndex,
+                    isDark = isDark,
                     onSelectTab = onSelectTab,
                     showExitButton = showExitButton,
                     onExitAutoMode = onExitAutoMode
@@ -208,7 +233,7 @@ fun AutoCockpitScreen(
                         .fillMaxHeight()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    // Clean Header: City Name + Clock + Debug Toggle + Refresh (NO "Android Auto v1.x • Couvert")
+                    // Clean Header: City Name + Clock + Theme Toggle + Refresh (Debug hidden in Villes)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -220,9 +245,9 @@ fun AutoCockpitScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(44.dp)
                                     .background(
-                                        Color(0x45FFFFFF),
+                                        if (isDark) Color(0x45FFFFFF) else Color(0xC9FFFFFF),
                                         ScallopedCookieShape(lobes = 8, innerRadiusRatio = 0.86f)
                                     ),
                                 contentAlignment = Alignment.Center
@@ -235,7 +260,7 @@ fun AutoCockpitScreen(
                                     },
                                     contentDescription = null,
                                     tint = palette.accentColor,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                             Text(
@@ -244,7 +269,7 @@ fun AutoCockpitScreen(
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = OnSkyPrimary,
+                                color = primaryInk,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -256,9 +281,9 @@ fun AutoCockpitScreen(
                         ) {
                             if (snapshot != null) {
                                 Surface(
-                                    color = Color(0x400A162B),
+                                    color = if (isDark) Color(0x400A162B) else Color(0xBFFFFFFF),
                                     shape = ExpressiveShapes.Pill,
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
+                                    border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.24f) else Color(0x33122A4A))
                                 ) {
                                     Text(
                                         text = WeatherFormatters.formatTimeOnly(snapshot.localTimeIso),
@@ -266,38 +291,35 @@ fun AutoCockpitScreen(
                                             fontFamily = OutfitFontFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = OnSkyPrimary,
+                                        color = primaryInk,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                                     )
                                 }
                             }
 
-                            val debugFocused = focus.zone == AutoFocusZone.HEADER && focus.headerIndex == 0
+                            val themeFocused = focus.zone == AutoFocusZone.HEADER && focus.headerIndex == 0
                             Surface(
                                 shape = ExpressiveShapes.ClusterLeft,
-                                color = when {
-                                    uiState.isInputDebugEnabled -> Color(0x667ADDF5)
-                                    else -> Color(0x400A162B)
-                                },
-                                border = if (debugFocused) {
-                                    BorderStroke(3.dp, ExpressiveCyan)
+                                color = if (isDark) Color(0x400A162B) else Color(0xBFFFFFFF),
+                                border = if (themeFocused) {
+                                    BorderStroke(3.dp, focusAccent)
                                 } else {
-                                    BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                                    BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.22f) else Color(0x33122A4A))
                                 }
                             ) {
                                 IconButton(
                                     onClick = {
                                         onFocusZoneClick(AutoFocusZone.HEADER, 0)
-                                        onToggleDebug()
+                                        onToggleTheme()
                                     },
                                     modifier = Modifier
                                         .size(48.dp)
-                                        .testTag("auto_debug_toggle_button")
+                                        .testTag("auto_theme_toggle_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.BugReport,
-                                        contentDescription = "Mode debug entrées",
-                                        tint = if (uiState.isInputDebugEnabled) ExpressiveCyan else OnSkyPrimary
+                                        imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                        contentDescription = if (isDark) "Passer en mode clair" else "Passer en mode sombre",
+                                        tint = if (isDark) ExpressiveSunAmber else accentBlue
                                     )
                                 }
                             }
@@ -305,11 +327,11 @@ fun AutoCockpitScreen(
                             val refreshFocused = focus.zone == AutoFocusZone.HEADER && focus.headerIndex == 1
                             Surface(
                                 shape = ExpressiveShapes.ClusterRight,
-                                color = AutoAccentBlueContainer.copy(alpha = 0.85f),
+                                color = accentBlueContainer,
                                 border = if (refreshFocused) {
-                                    BorderStroke(3.dp, ExpressiveCyan)
+                                    BorderStroke(3.dp, focusAccent)
                                 } else {
-                                    BorderStroke(1.dp, AutoAccentBlue.copy(alpha = 0.45f))
+                                    BorderStroke(1.dp, accentBlue.copy(alpha = 0.45f))
                                 }
                             ) {
                                 IconButton(
@@ -324,14 +346,14 @@ fun AutoCockpitScreen(
                                     if (uiState.isRefreshing) {
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(18.dp),
-                                            color = AutoAccentBlue,
+                                            color = accentBlue,
                                             strokeWidth = 2.dp
                                         )
                                     } else {
                                         Icon(
                                             imageVector = Icons.Rounded.Refresh,
                                             contentDescription = "Actualiser",
-                                            tint = AutoAccentBlue
+                                            tint = accentBlue
                                         )
                                     }
                                 }
@@ -344,7 +366,7 @@ fun AutoCockpitScreen(
                     when {
                         snapshot == null && uiState.isLoading -> {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = OnSkyPrimary)
+                                CircularProgressIndicator(color = primaryInk)
                             }
                         }
                         snapshot == null -> {
@@ -352,7 +374,7 @@ fun AutoCockpitScreen(
                                 Text(
                                     text = uiState.errorMessage ?: "Météo indisponible",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = OnSkySecondary
+                                    color = secondaryInk
                                 )
                             }
                         }
@@ -445,8 +467,8 @@ fun AutoCockpitScreen(
                                             val isSelected = city.id == uiState.preferences.selectedCityId
                                             val isFocused = cityFocusIdx == idx
                                             GlassWeatherCard(
-                                                containerColor = if (isSelected) AutoAccentBlueContainer.copy(alpha = 0.85f) else palette.cardColor,
-                                                borderColor = if (isSelected) AutoAccentBlue else palette.cardBorder,
+                                                containerColor = if (isSelected) accentBlueContainer else palette.cardColor,
+                                                borderColor = if (isSelected) accentBlue else palette.cardBorder,
                                                 shape = ExpressiveShapes.CardStandard,
                                                 focused = isFocused,
                                                 onClick = {
@@ -474,7 +496,7 @@ fun AutoCockpitScreen(
                                                                     fontFamily = OutfitFontFamily,
                                                                     fontWeight = FontWeight.Bold
                                                                 ),
-                                                                color = OnSkyPrimary,
+                                                                color = primaryInk,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
                                                             )
@@ -482,15 +504,15 @@ fun AutoCockpitScreen(
                                                                 Icon(
                                                                     imageVector = Icons.Rounded.MyLocation,
                                                                     contentDescription = null,
-                                                                    tint = AutoAccentBlue,
-                                                                    modifier = Modifier.size(14.dp)
+                                                                    tint = accentBlue,
+                                                                    modifier = Modifier.size(16.dp)
                                                                 )
                                                             }
                                                         }
                                                         Text(
                                                             text = citySnap?.condition?.labelFr ?: city.country,
                                                             style = MaterialTheme.typography.bodyMedium,
-                                                            color = OnSkySecondary,
+                                                            color = secondaryInk,
                                                             maxLines = 1
                                                         )
                                                     }
@@ -499,10 +521,20 @@ fun AutoCockpitScreen(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                         ) {
-                                                            PixelWeatherIcon(
-                                                                visualType = citySnap.condition.visualType,
-                                                                modifier = Modifier.size(38.dp)
-                                                            )
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(50.dp)
+                                                                    .background(
+                                                                        color = if (isDark) Color.Transparent else Color(0x283373C4),
+                                                                        shape = CircleShape
+                                                                    ),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                PixelWeatherIcon(
+                                                                    visualType = citySnap.condition.visualType,
+                                                                    modifier = Modifier.size(44.dp)
+                                                                )
+                                                            }
                                                             Text(
                                                                 text = WeatherFormatters.formatTemp(
                                                                     citySnap.currentTempC,
@@ -512,10 +544,74 @@ fun AutoCockpitScreen(
                                                                     fontFamily = OutfitFontFamily,
                                                                     fontWeight = FontWeight.Bold
                                                                 ),
-                                                                color = OnSkyPrimary
+                                                                color = primaryInk
                                                             )
                                                         }
                                                     }
+                                                }
+                                            }
+                                        }
+
+                                        // Discrete Debug toggle tucked inside the Villes menu
+                                        item(span = { GridItemSpan(maxLineSpan) }) {
+                                            Spacer(Modifier.height(4.dp))
+                                            GlassWeatherCard(
+                                                containerColor = palette.cardColor,
+                                                borderColor = palette.cardBorder,
+                                                shape = ExpressiveShapes.CardStandard,
+                                                onClick = onToggleDebug,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("auto_cities_debug_row"),
+                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                        modifier = Modifier.weight(1f)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(38.dp)
+                                                                .background(
+                                                                    color = if (uiState.isInputDebugEnabled) focusAccent.copy(alpha = 0.22f) else primaryInk.copy(alpha = 0.10f),
+                                                                    shape = CircleShape
+                                                                ),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.BugReport,
+                                                                contentDescription = null,
+                                                                tint = if (uiState.isInputDebugEnabled) focusAccent else secondaryInk,
+                                                                modifier = Modifier.size(20.dp)
+                                                            )
+                                                        }
+                                                        Column {
+                                                            Text(
+                                                                text = "Mode debug entrées véhicule",
+                                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                                color = primaryInk
+                                                            )
+                                                            Text(
+                                                                text = "Affiche les événements molette, DPAD et volant",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = secondaryInk,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    }
+                                                    Spacer(Modifier.width(12.dp))
+                                                    Switch(
+                                                        checked = uiState.isInputDebugEnabled,
+                                                        onCheckedChange = { onToggleDebug() },
+                                                        modifier = Modifier.testTag("auto_debug_toggle_button")
+                                                    )
                                                 }
                                             }
                                         }
@@ -595,6 +691,7 @@ private fun AutoNavigationRail(
     selectedTab: AutoNavTab,
     focusZone: AutoFocusZone,
     focusedSidebarIndex: Int,
+    isDark: Boolean,
     onSelectTab: (AutoNavTab) -> Unit,
     showExitButton: Boolean,
     onExitAutoMode: () -> Unit
@@ -606,26 +703,29 @@ private fun AutoNavigationRail(
         Triple(AutoNavTab.CITIES, Icons.Rounded.LocationCity, "Villes")
     )
 
+    // Transparent full-height rail with evenly distributed +20% larger icons from top to bottom
     Column(
         modifier = Modifier
-            .width(82.dp)
+            .width(90.dp)
             .fillMaxHeight()
-            .background(AutoRailBg.copy(alpha = 0.62f))
+            .background(Color.Transparent)
             .navigationBarsPadding()
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            entries.forEachIndexed { idx, (tab, icon, label) ->
+        entries.forEachIndexed { idx, (tab, icon, label) ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
                 AutoRailItem(
                     icon = icon,
                     label = label,
                     selected = selectedTab == tab,
                     focused = focusZone == AutoFocusZone.SIDEBAR && focusedSidebarIndex == idx,
+                    isDark = isDark,
                     tag = "auto_tab_${tab.name.lowercase()}",
                     onClick = { onSelectTab(tab) }
                 )
@@ -634,14 +734,22 @@ private fun AutoNavigationRail(
 
         if (showExitButton) {
             val mobileIdx = entries.size
-            AutoRailItem(
-                icon = Icons.Rounded.PhoneAndroid,
-                label = "Mobile",
-                selected = false,
-                focused = focusZone == AutoFocusZone.SIDEBAR && focusedSidebarIndex == mobileIdx,
-                tag = "exit_auto_mode_button",
-                onClick = onExitAutoMode
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                AutoRailItem(
+                    icon = Icons.Rounded.PhoneAndroid,
+                    label = "Mobile",
+                    selected = false,
+                    focused = focusZone == AutoFocusZone.SIDEBAR && focusedSidebarIndex == mobileIdx,
+                    isDark = isDark,
+                    tag = "exit_auto_mode_button",
+                    onClick = onExitAutoMode
+                )
+            }
         }
     }
 }
@@ -652,6 +760,7 @@ private fun AutoRailItem(
     label: String,
     selected: Boolean,
     focused: Boolean,
+    isDark: Boolean,
     tag: String,
     onClick: () -> Unit
 ) {
@@ -660,16 +769,22 @@ private fun AutoRailItem(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
         label = "rail_focus_scale"
     )
+    val focusAccent = if (isDark) ExpressiveCyan else Color(0xFF007DA6)
+    val activeIconTint = if (isDark) AutoAccentBlue else ExpressiveBlueLight
+    val activeBg = if (isDark) AutoAccentBlueContainer.copy(alpha = 0.88f) else ExpressiveBlueLightContainer.copy(alpha = 0.92f)
+    val idleTint = if (isDark) OnSkyPrimary.copy(alpha = 0.90f) else OnLightPrimary.copy(alpha = 0.86f)
+    val idleBg = if (isDark) Color(0x33071226) else Color(0x6BFFFFFF)
+
     Column(
         modifier = Modifier
             .scale(scale)
-            .width(68.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .width(78.dp)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp)
             .testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         val bgShape = if (selected || focused) {
             ScallopedCookieShape(lobes = 8, innerRadiusRatio = 0.88f)
@@ -678,17 +793,17 @@ private fun AutoRailItem(
         }
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(58.dp)
                 .background(
                     color = when {
-                        focused -> Color(0x667ADDF5)
-                        selected -> AutoAccentBlueContainer.copy(alpha = 0.90f)
-                        else -> Color.Transparent
+                        focused -> if (isDark) Color(0x707ADDF5) else Color(0x52007DA6)
+                        selected -> activeBg
+                        else -> idleBg
                     },
                     shape = bgShape
                 )
                 .let {
-                    if (focused) it.border(3.dp, ExpressiveCyan, bgShape) else it
+                    if (focused) it.border(3.dp, focusAccent, bgShape) else it
                 },
             contentAlignment = Alignment.Center
         ) {
@@ -696,22 +811,23 @@ private fun AutoRailItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = when {
-                    focused -> Color.White
-                    selected -> AutoAccentBlue
-                    else -> OnSkySecondary
+                    focused -> if (isDark) Color.White else OnLightPrimary
+                    selected -> activeIconTint
+                    else -> idleTint
                 },
-                modifier = Modifier.size(23.dp)
+                modifier = Modifier.size(28.dp)
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium
+                fontSize = 11.5.sp,
+                fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.SemiBold
             ),
             color = when {
-                focused -> ExpressiveCyan
-                selected -> AutoAccentBlue
-                else -> OnSkySecondary
+                focused -> focusAccent
+                selected -> activeIconTint
+                else -> idleTint
             },
             maxLines = 1
         )
@@ -729,6 +845,15 @@ private fun AutoOverviewContent(
     onKpiClick: (Int) -> Unit,
     onOpenHourly: () -> Unit
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+    val tertiaryInk = if (isDark) OnSkyTertiary else OnLightTertiary
+    val heroHaloBg = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0x363373C4)
+    val rainTint = if (isDark) IconRainBlue else Color(0xFF006BA6)
+    val windTint = if (isDark) ExpressiveCyan else Color(0xFF006780)
+    val visTint = if (isDark) ExpressiveSunAmber else Color(0xFFB56900)
+    val aqiTint = if (isDark) AutoAccentBlue else ExpressiveBlueLight
     val tempUnit = uiState.preferences.tempUnit
     val windUnit = uiState.preferences.windUnit
 
@@ -770,14 +895,14 @@ private fun AutoOverviewContent(
                                     lineHeight = 100.sp,
                                     letterSpacing = (-4.5).sp
                                 ),
-                                color = OnSkyPrimary
+                                color = primaryInk
                             )
                             // +20% larger icon halo & weather icon (108dp -> 130dp, 84dp -> 100dp)
                             Box(
                                 modifier = Modifier
                                     .size(130.dp)
                                     .background(
-                                        Color.White.copy(alpha = 0.16f),
+                                        heroHaloBg,
                                         ScallopedCookieShape(lobes = 10, innerRadiusRatio = 0.88f)
                                     ),
                                 contentAlignment = Alignment.Center
@@ -796,13 +921,13 @@ private fun AutoOverviewContent(
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = OnSkyPrimary
+                                color = primaryInk
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Ressenti ${WeatherFormatters.formatTemp(snapshot.feelsLikeC, tempUnit)}  •  Max ${WeatherFormatters.formatTemp(snapshot.tempMaxTodayC, tempUnit)} / Min ${WeatherFormatters.formatTemp(snapshot.tempMinTodayC, tempUnit)}",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = OnSkySecondary
+                                color = secondaryInk
                             )
                         }
                     }
@@ -829,7 +954,9 @@ private fun AutoOverviewContent(
                         icon = Icons.Rounded.Grain,
                         label = "Pluie",
                         value = "${snapshot.precipitationProbNow}%",
-                        accent = IconRainBlue,
+                        accent = rainTint,
+                        cardColor = cardColor,
+                        cardBorder = cardBorder,
                         shape = ExpressiveShapes.ClusterTopStart,
                         focused = focusedKpiIndex == 0,
                         modifier = Modifier.weight(1f),
@@ -839,7 +966,9 @@ private fun AutoOverviewContent(
                         icon = Icons.Rounded.Air,
                         label = "Vent",
                         value = WeatherFormatters.formatWind(snapshot.windSpeedKmh, windUnit),
-                        accent = ExpressiveCyan,
+                        accent = windTint,
+                        cardColor = cardColor,
+                        cardBorder = cardBorder,
                         shape = ExpressiveShapes.ClusterTopEnd,
                         focused = focusedKpiIndex == 1,
                         modifier = Modifier.weight(1f),
@@ -854,7 +983,9 @@ private fun AutoOverviewContent(
                         icon = Icons.Rounded.Visibility,
                         label = "Visibilité",
                         value = "${snapshot.visibilityKm.roundToInt()} km",
-                        accent = ExpressiveSunAmber,
+                        accent = visTint,
+                        cardColor = cardColor,
+                        cardBorder = cardBorder,
                         shape = ExpressiveShapes.ClusterBottomStart,
                         focused = focusedKpiIndex == 2,
                         modifier = Modifier.weight(1f),
@@ -864,7 +995,9 @@ private fun AutoOverviewContent(
                         icon = Icons.Rounded.Speed,
                         label = "Air (IQA)",
                         value = snapshot.airQuality?.let { "${it.europeanAqi}" } ?: "UV ${snapshot.uvIndex.roundToInt()}",
-                        accent = AutoAccentBlue,
+                        accent = aqiTint,
+                        cardColor = cardColor,
+                        cardBorder = cardBorder,
                         shape = ExpressiveShapes.ClusterBottomEnd,
                         focused = focusedKpiIndex == 3,
                         modifier = Modifier.weight(1f),
@@ -891,7 +1024,7 @@ private fun AutoOverviewContent(
                         Text(
                             text = "PROCHAINES HEURES",
                             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.85.sp),
-                            color = OnSkySecondary
+                            color = secondaryInk
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -906,19 +1039,29 @@ private fun AutoOverviewContent(
                                     Text(
                                         text = hour.hourLabel,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = OnSkyTertiary
+                                        color = tertiaryInk
                                     )
-                                    PixelWeatherIcon(
-                                        visualType = visual,
-                                        modifier = Modifier.size(30.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .background(
+                                                color = if (isDark) Color.Transparent else Color(0x283373C4),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        PixelWeatherIcon(
+                                            visualType = visual,
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    }
                                     Text(
                                         text = WeatherFormatters.formatTemp(hour.tempC, tempUnit),
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontFamily = OutfitFontFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = OnSkyPrimary
+                                        color = primaryInk
                                     )
                                 }
                             }
@@ -955,14 +1098,14 @@ private fun AutoOverviewContent(
                                     lineHeight = 96.sp,
                                     letterSpacing = (-4.5).sp
                                 ),
-                                color = OnSkyPrimary
+                                color = primaryInk
                             )
                             // +20% larger hero icon halo & weather icon (98dp -> 118dp, 76dp -> 92dp)
                             Box(
                                 modifier = Modifier
                                     .size(118.dp)
                                     .background(
-                                        Color.White.copy(alpha = 0.16f),
+                                        heroHaloBg,
                                         ScallopedCookieShape(lobes = 10, innerRadiusRatio = 0.88f)
                                     ),
                                 contentAlignment = Alignment.Center
@@ -977,7 +1120,7 @@ private fun AutoOverviewContent(
                         Text(
                             text = "${snapshot.condition.labelFr}  •  Ressenti ${WeatherFormatters.formatTemp(snapshot.feelsLikeC, tempUnit)}",
                             style = MaterialTheme.typography.titleMedium,
-                            color = OnSkySecondary
+                            color = secondaryInk
                         )
                     }
                 }
@@ -999,7 +1142,9 @@ private fun AutoOverviewContent(
                             icon = Icons.Rounded.Grain,
                             label = "Pluie",
                             value = "${snapshot.precipitationProbNow}%",
-                            accent = IconRainBlue,
+                            accent = rainTint,
+                            cardColor = cardColor,
+                            cardBorder = cardBorder,
                             shape = ExpressiveShapes.ClusterTopStart,
                             focused = focusedKpiIndex == 0,
                             modifier = Modifier.weight(1f),
@@ -1009,7 +1154,9 @@ private fun AutoOverviewContent(
                             icon = Icons.Rounded.Air,
                             label = "Vent",
                             value = WeatherFormatters.formatWind(snapshot.windSpeedKmh, windUnit),
-                            accent = ExpressiveCyan,
+                            accent = windTint,
+                            cardColor = cardColor,
+                            cardBorder = cardBorder,
                             shape = ExpressiveShapes.ClusterTopEnd,
                             focused = focusedKpiIndex == 1,
                             modifier = Modifier.weight(1f),
@@ -1024,7 +1171,9 @@ private fun AutoOverviewContent(
                             icon = Icons.Rounded.Visibility,
                             label = "Visibilité",
                             value = "${snapshot.visibilityKm.roundToInt()} km",
-                            accent = ExpressiveSunAmber,
+                            accent = visTint,
+                            cardColor = cardColor,
+                            cardBorder = cardBorder,
                             shape = ExpressiveShapes.ClusterBottomStart,
                             focused = focusedKpiIndex == 2,
                             modifier = Modifier.weight(1f),
@@ -1034,7 +1183,9 @@ private fun AutoOverviewContent(
                             icon = Icons.Rounded.Speed,
                             label = "Air (IQA)",
                             value = snapshot.airQuality?.let { "${it.europeanAqi}" } ?: "UV ${snapshot.uvIndex.roundToInt()}",
-                            accent = AutoAccentBlue,
+                            accent = aqiTint,
+                            cardColor = cardColor,
+                            cardBorder = cardBorder,
                             shape = ExpressiveShapes.ClusterBottomEnd,
                             focused = focusedKpiIndex == 3,
                             modifier = Modifier.weight(1f),
@@ -1061,18 +1212,24 @@ private fun AutoKpiTile(
     label: String,
     value: String,
     accent: Color,
+    cardColor: Color,
+    cardBorder: Color,
     shape: Shape = ExpressiveShapes.CardStandard,
     focused: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+
     GlassWeatherCard(
-        containerColor = Color(0x520C1E38),
-        borderColor = Color.White.copy(alpha = 0.22f),
+        containerColor = cardColor,
+        borderColor = cardBorder,
         shape = shape,
         focused = focused,
         onClick = onClick,
-        modifier = modifier.height(94.dp),
+        modifier = modifier.height(102.dp),
         contentPadding = PaddingValues(14.dp)
     ) {
         Column(
@@ -1085,21 +1242,21 @@ private fun AutoKpiTile(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
-                        .background(accent.copy(alpha = 0.22f), CircleShape),
+                        .size(32.dp)
+                        .background(accent.copy(alpha = if (isDark) 0.22f else 0.16f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
                         tint = accent,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = OnSkySecondary,
+                    color = secondaryInk,
                     maxLines = 1
                 )
             }
@@ -1109,7 +1266,7 @@ private fun AutoKpiTile(
                     fontFamily = OutfitFontFamily,
                     fontWeight = FontWeight.Bold
                 ),
-                color = OnSkyPrimary,
+                color = primaryInk,
                 maxLines = 1
             )
         }

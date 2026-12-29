@@ -181,6 +181,12 @@ enum class WindUnit {
     MPH
 }
 
+enum class ThemeMode {
+    SYSTEM,
+    DARK,
+    LIGHT
+}
+
 data class SavedCity(
     val id: String,
     val name: String,
@@ -281,7 +287,8 @@ data class WeatherPreferences(
     val savedCities: List<SavedCity>,
     val selectedCityId: String,
     val tempUnit: TemperatureUnit,
-    val windUnit: WindUnit
+    val windUnit: WindUnit,
+    val themeMode: ThemeMode = ThemeMode.DARK
 )
 
 object DefaultCities {

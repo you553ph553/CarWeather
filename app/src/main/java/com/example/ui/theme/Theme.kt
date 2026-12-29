@@ -4,9 +4,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+
+val LocalIsDarkTheme = compositionLocalOf { true }
 
 private val PixelWeatherDarkColorScheme = darkColorScheme(
     primary = PrimaryBlue,
@@ -30,6 +35,28 @@ private val PixelWeatherDarkColorScheme = darkColorScheme(
     outline = Color(0x47FFFFFF)
 )
 
+private val PixelWeatherLightColorScheme = lightColorScheme(
+    primary = ExpressiveBlueLight,
+    onPrimary = Color.White,
+    primaryContainer = ExpressiveBlueLightContainer,
+    onPrimaryContainer = Color(0xFF042B68),
+    secondary = Color(0xFF006780),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFC2ECFF),
+    onSecondaryContainer = Color(0xFF001F2A),
+    tertiary = Color(0xFF5B3F9E),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFEADDFF),
+    onTertiaryContainer = Color(0xFF220B55),
+    background = Color(0xFFEEF4FC),
+    onBackground = OnLightPrimary,
+    surface = Color(0xFFF6F9FF),
+    onSurface = OnLightPrimary,
+    surfaceVariant = Color(0xFFE1E9F5),
+    onSurfaceVariant = OnLightSecondary,
+    outline = Color(0x3312233B)
+)
+
 val PixelWeatherShapes = Shapes(
     small = RoundedCornerShape(14.dp),
     medium = RoundedCornerShape(22.dp),
@@ -39,12 +66,16 @@ val PixelWeatherShapes = Shapes(
 
 @Composable
 fun MyApplicationTheme(
+    isDarkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = PixelWeatherDarkColorScheme,
-        typography = PixelWeatherTypography,
-        shapes = PixelWeatherShapes,
-        content = content
-    )
+    val colorScheme = if (isDarkTheme) PixelWeatherDarkColorScheme else PixelWeatherLightColorScheme
+    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = PixelWeatherTypography,
+            shapes = PixelWeatherShapes,
+            content = content
+        )
+    }
 }

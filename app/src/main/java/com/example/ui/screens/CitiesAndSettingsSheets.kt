@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -59,6 +60,7 @@ import com.example.BuildConfig
 import com.example.data.model.SavedCity
 import com.example.data.model.SkyMood
 import com.example.data.model.TemperatureUnit
+import com.example.data.model.ThemeMode
 import com.example.data.model.WeatherSnapshot
 import com.example.data.model.WindUnit
 import com.example.data.repository.WeatherFormatters
@@ -67,7 +69,13 @@ import com.example.ui.theme.AutoAccentBlue
 import com.example.ui.theme.AutoAccentBlueContainer
 import com.example.ui.theme.AutoCockpitBg
 import com.example.ui.theme.AutoSurfaceCard
+import com.example.ui.theme.ExpressiveBlueLight
+import com.example.ui.theme.ExpressiveBlueLightContainer
 import com.example.ui.theme.ExpressiveShapes
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.OnLightPrimary
+import com.example.ui.theme.OnLightSecondary
+import com.example.ui.theme.OnLightTertiary
 import com.example.ui.theme.OnSkyPrimary
 import com.example.ui.theme.OnSkySecondary
 import com.example.ui.theme.OnSkyTertiary
@@ -84,23 +92,35 @@ fun CitiesManagerScreen(
     searchResults: List<SavedCity>,
     isSearching: Boolean,
     isLocatingGps: Boolean,
+    isInputDebugEnabled: Boolean,
     onSearchQueryChange: (String) -> Unit,
     onSelectCity: (SavedCity) -> Unit,
     onAddCity: (SavedCity) -> Unit,
     onRemoveCity: (String) -> Unit,
     onUseGps: () -> Unit,
+    onToggleInputDebug: () -> Unit,
     onClose: () -> Unit
 ) {
     BackHandler(onBack = onClose)
 
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+    val tertiaryInk = if (isDark) OnSkyTertiary else OnLightTertiary
+    val accentBlue = if (isDark) AutoAccentBlue else ExpressiveBlueLight
+    val accentBlueContainer = if (isDark) AutoAccentBlueContainer else ExpressiveBlueLightContainer
+    val bgBrush = if (isDark) {
+        Brush.verticalGradient(colors = listOf(Color(0xFF0C1524), Color(0xFF132033), AutoCockpitBg))
+    } else {
+        Brush.verticalGradient(colors = listOf(Color(0xFFEAF2FC), Color(0xFFF3F7FD), Color(0xFFE3ECF9)))
+    }
+    val surfaceRowBg = if (isDark) AutoSurfaceCard else Color.White
+    val surfaceRowBorder = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0x26122A4A)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0C1524), Color(0xFF132033), AutoCockpitBg)
-                )
-            )
+            .background(bgBrush)
     ) {
         Column(
             modifier = Modifier
@@ -124,7 +144,7 @@ fun CitiesManagerScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Retour",
-                            tint = OnSkyPrimary
+                            tint = primaryInk
                         )
                     }
                     Spacer(Modifier.width(4.dp))
@@ -134,7 +154,7 @@ fun CitiesManagerScreen(
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.SemiBold
                         ),
-                        color = OnSkyPrimary
+                        color = primaryInk
                     )
                 }
                 IconButton(
@@ -145,14 +165,14 @@ fun CitiesManagerScreen(
                     if (isLocatingGps) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = AutoAccentBlue,
+                            color = accentBlue,
                             strokeWidth = 2.dp
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Rounded.MyLocation,
                             contentDescription = "Utiliser ma position actuelle",
-                            tint = AutoAccentBlue
+                            tint = accentBlue
                         )
                     }
                 }
@@ -161,12 +181,12 @@ fun CitiesManagerScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                placeholder = { Text(text = "Rechercher une ville...", color = OnSkyTertiary) },
+                placeholder = { Text(text = "Rechercher une ville...", color = tertiaryInk) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = OnSkySecondary
+                        tint = secondaryInk
                     )
                 },
                 trailingIcon = {
@@ -175,7 +195,7 @@ fun CitiesManagerScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Effacer",
-                                tint = OnSkySecondary
+                                tint = secondaryInk
                             )
                         }
                     }
@@ -183,13 +203,13 @@ fun CitiesManagerScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(50),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF1A263A),
-                    unfocusedContainerColor = Color(0xFF152032),
-                    focusedBorderColor = AutoAccentBlue.copy(alpha = 0.7f),
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
-                    focusedTextColor = OnSkyPrimary,
-                    unfocusedTextColor = OnSkyPrimary,
-                    cursorColor = AutoAccentBlue
+                    focusedContainerColor = if (isDark) Color(0xFF1A263A) else Color.White,
+                    unfocusedContainerColor = if (isDark) Color(0xFF152032) else Color(0xF0FFFFFF),
+                    focusedBorderColor = accentBlue.copy(alpha = 0.7f),
+                    unfocusedBorderColor = surfaceRowBorder,
+                    focusedTextColor = primaryInk,
+                    unfocusedTextColor = primaryInk,
+                    cursorColor = accentBlue
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -206,7 +226,7 @@ fun CitiesManagerScreen(
                             .padding(vertical = 28.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = AutoAccentBlue)
+                        CircularProgressIndicator(color = accentBlue)
                     }
                 } else if (searchResults.isEmpty()) {
                     Box(
@@ -218,7 +238,7 @@ fun CitiesManagerScreen(
                         Text(
                             text = "Aucune ville trouvée",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = OnSkySecondary
+                            color = secondaryInk
                         )
                     }
                 } else {
@@ -235,8 +255,8 @@ fun CitiesManagerScreen(
                                     .clickable { onAddCity(city) }
                                     .testTag("search_result_${city.id}"),
                                 shape = RoundedCornerShape(22.dp),
-                                color = AutoSurfaceCard,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+                                color = surfaceRowBg,
+                                border = BorderStroke(1.dp, surfaceRowBorder)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -249,7 +269,7 @@ fun CitiesManagerScreen(
                                         Text(
                                             text = city.name,
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = OnSkyPrimary
+                                            color = primaryInk
                                         )
                                         Text(
                                             text = listOfNotNull(
@@ -257,7 +277,7 @@ fun CitiesManagerScreen(
                                                 city.country.takeIf { it.isNotBlank() }
                                             ).joinToString(", "),
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = OnSkySecondary,
+                                            color = secondaryInk,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -266,7 +286,7 @@ fun CitiesManagerScreen(
                                         modifier = Modifier
                                             .size(36.dp)
                                             .background(
-                                                if (alreadySaved) Color.White.copy(alpha = 0.12f) else AutoAccentBlueContainer,
+                                                if (alreadySaved) primaryInk.copy(alpha = 0.12f) else accentBlueContainer,
                                                 CircleShape
                                             ),
                                         contentAlignment = Alignment.Center
@@ -274,7 +294,7 @@ fun CitiesManagerScreen(
                                         Icon(
                                             imageVector = if (alreadySaved) Icons.Rounded.Check else Icons.Rounded.Add,
                                             contentDescription = if (alreadySaved) "Ajoutée" else "Ajouter",
-                                            tint = if (alreadySaved) OnSkyPrimary else AutoAccentBlue,
+                                            tint = if (alreadySaved) primaryInk else accentBlue,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -291,7 +311,7 @@ fun CitiesManagerScreen(
                     items(savedCities, key = { it.id }) { city ->
                         val snap = snapshots[city.id]
                         val isSelected = city.id == selectedCityId
-                        val palette = (snap?.condition?.skyMood ?: SkyMood.NIGHT_CLEAR).toPalette()
+                        val palette = (snap?.condition?.skyMood ?: SkyMood.NIGHT_CLEAR).toPalette(isDark = true)
                         val cardShape = ExpressiveShapes.CardOuter
 
                         Box(
@@ -370,7 +390,7 @@ fun CitiesManagerScreen(
                                         if (snap != null) {
                                             PixelWeatherIcon(
                                                 visualType = snap.condition.visualType,
-                                                modifier = Modifier.size(40.dp)
+                                                modifier = Modifier.size(44.dp)
                                             )
                                             Text(
                                                 text = WeatherFormatters.formatTemp(snap.currentTempC, tempUnit),
@@ -405,6 +425,70 @@ fun CitiesManagerScreen(
                             }
                         }
                     }
+
+                    // Discrete Debug switch tucked inside the Villes menu
+                    item(key = "debug_entries_row") {
+                        Spacer(Modifier.height(6.dp))
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(ExpressiveShapes.CardStandard)
+                                .clickable(onClick = onToggleInputDebug)
+                                .testTag("cities_debug_row"),
+                            shape = ExpressiveShapes.CardStandard,
+                            color = surfaceRowBg,
+                            border = BorderStroke(1.dp, surfaceRowBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .background(
+                                                color = if (isInputDebugEnabled) accentBlueContainer else primaryInk.copy(alpha = 0.08f),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.BugReport,
+                                            contentDescription = null,
+                                            tint = if (isInputDebugEnabled) accentBlue else secondaryInk,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "Mode debug entrées véhicule",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = primaryInk
+                                        )
+                                        Text(
+                                            text = "Affiche à l'écran les événements molette, DPAD et volant.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = secondaryInk
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Switch(
+                                    checked = isInputDebugEnabled,
+                                    onCheckedChange = { onToggleInputDebug() },
+                                    modifier = Modifier.testTag("cities_debug_switch")
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -415,18 +499,31 @@ fun CitiesManagerScreen(
 fun SettingsOverlayScreen(
     tempUnit: TemperatureUnit,
     windUnit: WindUnit,
-    isInputDebugEnabled: Boolean,
+    themeMode: ThemeMode,
     onSetTempUnit: (TemperatureUnit) -> Unit,
     onSetWindUnit: (WindUnit) -> Unit,
-    onToggleInputDebug: () -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
     onClose: () -> Unit
 ) {
     BackHandler(onBack = onClose)
 
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+    val accentBlue = if (isDark) AutoAccentBlue else ExpressiveBlueLight
+    val accentBlueContainer = if (isDark) AutoAccentBlueContainer else ExpressiveBlueLightContainer
+    val sheetBg = if (isDark) Color(0xFF131D2E) else Color(0xFFF7FAFF)
+    val sheetBorder = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0x26122A4A)
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = accentBlueContainer,
+        selectedLabelColor = accentBlue,
+        labelColor = secondaryInk
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f))
+            .background(Color.Black.copy(alpha = if (isDark) 0.65f else 0.42f))
             .clickable(onClick = onClose)
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.BottomCenter
@@ -437,8 +534,8 @@ fun SettingsOverlayScreen(
                 .padding(14.dp)
                 .clickable(enabled = false, onClick = {}),
             shape = RoundedCornerShape(30.dp),
-            color = Color(0xFF131D2E),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+            color = sheetBg,
+            border = BorderStroke(1.dp, sheetBorder)
         ) {
             Column(
                 modifier = Modifier
@@ -457,13 +554,44 @@ fun SettingsOverlayScreen(
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.SemiBold
                         ),
-                        color = OnSkyPrimary
+                        color = primaryInk
                     )
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Fermer",
-                            tint = OnSkySecondary
+                            tint = secondaryInk
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Thème",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = secondaryInk
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilterChip(
+                            selected = themeMode == ThemeMode.DARK,
+                            onClick = { onSetThemeMode(ThemeMode.DARK) },
+                            label = { Text("Sombre") },
+                            colors = chipColors,
+                            modifier = Modifier.testTag("theme_dark_chip")
+                        )
+                        FilterChip(
+                            selected = themeMode == ThemeMode.LIGHT,
+                            onClick = { onSetThemeMode(ThemeMode.LIGHT) },
+                            label = { Text("Clair") },
+                            colors = chipColors,
+                            modifier = Modifier.testTag("theme_light_chip")
+                        )
+                        FilterChip(
+                            selected = themeMode == ThemeMode.SYSTEM,
+                            onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
+                            label = { Text("Système") },
+                            colors = chipColors,
+                            modifier = Modifier.testTag("theme_system_chip")
                         )
                     }
                 }
@@ -472,27 +600,21 @@ fun SettingsOverlayScreen(
                     Text(
                         text = "Température",
                         style = MaterialTheme.typography.titleSmall,
-                        color = OnSkySecondary
+                        color = secondaryInk
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FilterChip(
                             selected = tempUnit == TemperatureUnit.CELSIUS,
                             onClick = { onSetTempUnit(TemperatureUnit.CELSIUS) },
                             label = { Text("Celsius (°C)") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AutoAccentBlueContainer,
-                                selectedLabelColor = AutoAccentBlue
-                            ),
+                            colors = chipColors,
                             modifier = Modifier.testTag("unit_celsius_chip")
                         )
                         FilterChip(
                             selected = tempUnit == TemperatureUnit.FAHRENHEIT,
                             onClick = { onSetTempUnit(TemperatureUnit.FAHRENHEIT) },
                             label = { Text("Fahrenheit (°F)") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AutoAccentBlueContainer,
-                                selectedLabelColor = AutoAccentBlue
-                            ),
+                            colors = chipColors,
                             modifier = Modifier.testTag("unit_fahrenheit_chip")
                         )
                     }
@@ -502,65 +624,34 @@ fun SettingsOverlayScreen(
                     Text(
                         text = "Vitesse du vent",
                         style = MaterialTheme.typography.titleSmall,
-                        color = OnSkySecondary
+                        color = secondaryInk
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FilterChip(
                             selected = windUnit == WindUnit.KMH,
                             onClick = { onSetWindUnit(WindUnit.KMH) },
                             label = { Text("km/h") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AutoAccentBlueContainer,
-                                selectedLabelColor = AutoAccentBlue
-                            ),
+                            colors = chipColors,
                             modifier = Modifier.testTag("unit_kmh_chip")
                         )
                         FilterChip(
                             selected = windUnit == WindUnit.MPH,
                             onClick = { onSetWindUnit(WindUnit.MPH) },
                             label = { Text("mph") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AutoAccentBlueContainer,
-                                selectedLabelColor = AutoAccentBlue
-                            ),
+                            colors = chipColors,
                             modifier = Modifier.testTag("unit_mph_chip")
                         )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Mode debug entrées voiture",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = OnSkyPrimary
-                        )
-                        Text(
-                            text = "Affiche à l'écran chaque événement molette, DPAD et volant reçu.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = OnSkySecondary
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(
-                        checked = isInputDebugEnabled,
-                        onCheckedChange = { onToggleInputDebug() },
-                        modifier = Modifier.testTag("settings_debug_switch")
-                    )
-                }
-
                 Surface(
-                    color = Color.White.copy(alpha = 0.08f),
+                    color = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF1A3152).copy(alpha = 0.06f),
                     shape = ExpressiveShapes.CardStandard
                 ) {
                     Text(
-                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Navigation molette rotative, DPAD, volant & Car App Library.",
+                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Navigation molette rotative, DPAD, volant & Car App Library. Option debug disponible dans le menu Villes.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = OnSkySecondary,
+                        color = secondaryInk,
                         modifier = Modifier.padding(14.dp)
                     )
                 }

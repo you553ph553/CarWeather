@@ -13,6 +13,7 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.model.ThemeMode
 import com.example.input.VehicleInputNormalizer
 import com.example.input.VehicleMediaSessionManager
 import com.example.ui.screens.AutoCockpitScreen
@@ -39,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private var nextEventId = 1L
     private var isAutoCockpitVisible = false
     private var showExitAutoButton = true
+    private var currentIsDarkTheme = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,14 +52,23 @@ class MainActivity : ComponentActivity() {
             weatherViewModel.handleVehicleCommand(
                 command = command,
                 showExitButton = showExitAutoButton,
-                isAutoVisible = isAutoCockpitVisible
+                isAutoVisible = isAutoCockpitVisible,
+                isCurrentlyDark = currentIsDarkTheme
             )
         }
         mediaSessionManager.start("Météo Auto", "En direct")
 
         setContent {
-            MyApplicationTheme {
-                val uiState by weatherViewModel.uiState.collectAsStateWithLifecycle()
+            val uiState by weatherViewModel.uiState.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val isDarkTheme = when (uiState.preferences.themeMode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> systemDark
+            }
+            currentIsDarkTheme = isDarkTheme
+
+            MyApplicationTheme(isDarkTheme = isDarkTheme) {
 
                 LaunchedEffect(uiState.selectedCity.name, uiState.selectedSnapshot?.condition?.labelFr) {
                     mediaSessionManager.updateMetadata(
@@ -89,6 +101,7 @@ class MainActivity : ComponentActivity() {
                                 onSelectTab = weatherViewModel::setAutoTab,
                                 onSelectCity = weatherViewModel::selectCity,
                                 onRefresh = weatherViewModel::refreshSelectedCity,
+                                onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
                                 onToggleDebug = weatherViewModel::toggleInputDebug,
                                 onFocusZoneClick = weatherViewModel::setFocusState,
                                 onExitAutoMode = weatherViewModel::toggleAutoCockpitMode,
@@ -99,6 +112,7 @@ class MainActivity : ComponentActivity() {
                                 uiState = uiState,
                                 onOpenModal = weatherViewModel::openModal,
                                 onRefresh = weatherViewModel::refreshSelectedCity,
+                                onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
                                 onEnterAutoMode = weatherViewModel::toggleAutoCockpitMode,
                                 onStatusConsumed = weatherViewModel::consumeStatusMessage
                             )
@@ -118,6 +132,7 @@ class MainActivity : ComponentActivity() {
                                 searchResults = uiState.searchResults,
                                 isSearching = uiState.isSearching,
                                 isLocatingGps = uiState.isLocatingGps,
+                                isInputDebugEnabled = uiState.isInputDebugEnabled,
                                 onSearchQueryChange = weatherViewModel::onSearchQueryChanged,
                                 onSelectCity = weatherViewModel::selectCity,
                                 onAddCity = weatherViewModel::addCity,
@@ -134,6 +149,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 },
+                                onToggleInputDebug = weatherViewModel::toggleInputDebug,
                                 onClose = weatherViewModel::closeModal
                             )
                         }
@@ -146,10 +162,10 @@ class MainActivity : ComponentActivity() {
                             SettingsOverlayScreen(
                                 tempUnit = uiState.preferences.tempUnit,
                                 windUnit = uiState.preferences.windUnit,
-                                isInputDebugEnabled = uiState.isInputDebugEnabled,
+                                themeMode = uiState.preferences.themeMode,
                                 onSetTempUnit = weatherViewModel::setTempUnit,
                                 onSetWindUnit = weatherViewModel::setWindUnit,
-                                onToggleInputDebug = weatherViewModel::toggleInputDebug,
+                                onSetThemeMode = weatherViewModel::setThemeMode,
                                 onClose = weatherViewModel::closeModal
                             )
                         }
@@ -170,7 +186,8 @@ class MainActivity : ComponentActivity() {
             if (command != null && weatherViewModel.handleVehicleCommand(
                     command = command,
                     showExitButton = showExitAutoButton,
-                    isAutoVisible = isAutoCockpitVisible
+                    isAutoVisible = isAutoCockpitVisible,
+                    isCurrentlyDark = currentIsDarkTheme
                 )
             ) {
                 return true
@@ -190,7 +207,8 @@ class MainActivity : ComponentActivity() {
             if (command != null && weatherViewModel.handleVehicleCommand(
                     command = command,
                     showExitButton = showExitAutoButton,
-                    isAutoVisible = isAutoCockpitVisible
+                    isAutoVisible = isAutoCockpitVisible,
+                    isCurrentlyDark = currentIsDarkTheme
                 )
             ) {
                 return true

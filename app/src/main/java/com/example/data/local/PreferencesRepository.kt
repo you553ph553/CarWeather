@@ -9,6 +9,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.DefaultCities
 import com.example.data.model.SavedCity
 import com.example.data.model.TemperatureUnit
+import com.example.data.model.ThemeMode
 import com.example.data.model.WeatherPreferences
 import com.example.data.model.WindUnit
 import com.squareup.moshi.Moshi
@@ -33,6 +34,7 @@ class PreferencesRepository(private val context: Context) {
         val SELECTED_CITY_ID = stringPreferencesKey("selected_city_id")
         val TEMP_UNIT = stringPreferencesKey("temp_unit")
         val WIND_UNIT = stringPreferencesKey("wind_unit")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     val preferencesFlow: Flow<WeatherPreferences> = context.weatherDataStore.data.map { prefs ->
@@ -57,11 +59,18 @@ class PreferencesRepository(private val context: Context) {
             WindUnit.KMH
         }
 
+        val themeMode = when (prefs[Keys.THEME_MODE]) {
+            ThemeMode.LIGHT.name -> ThemeMode.LIGHT
+            ThemeMode.SYSTEM.name -> ThemeMode.SYSTEM
+            else -> ThemeMode.DARK
+        }
+
         WeatherPreferences(
             savedCities = parsedCities,
             selectedCityId = selectedId,
             tempUnit = tempUnit,
-            windUnit = windUnit
+            windUnit = windUnit,
+            themeMode = themeMode
         )
     }
 
@@ -88,6 +97,12 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setWindUnit(unit: WindUnit) {
         context.weatherDataStore.edit { prefs ->
             prefs[Keys.WIND_UNIT] = unit.name
+        }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = mode.name
         }
     }
 }

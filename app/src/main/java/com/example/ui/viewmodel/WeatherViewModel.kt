@@ -7,6 +7,7 @@ import com.example.data.location.LocationHelper
 import com.example.data.model.DefaultCities
 import com.example.data.model.SavedCity
 import com.example.data.model.TemperatureUnit
+import com.example.data.model.ThemeMode
 import com.example.data.model.WeatherPreferences
 import com.example.data.model.WeatherSnapshot
 import com.example.data.model.WindUnit
@@ -37,7 +38,7 @@ enum class AutoNavTab {
 /**
  * 2D rotary / D-pad focus zones inside the Android Auto cockpit.
  * - SIDEBAR: left navigation rail (Météo / Heures / 10 j. / Villes / Mobile)
- * - HEADER: top controls (Debug HUD toggle / Actualiser)
+ * - HEADER: top controls (Thème clair/sombre / Actualiser)
  * - CONTENT: active screen cards, horizontal hourly strip, 10-day rows, or city tiles
  */
 enum class AutoFocusZone {
@@ -276,6 +277,15 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { repository.preferencesRepository.setWindUnit(unit) }
     }
 
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { repository.preferencesRepository.setThemeMode(mode) }
+    }
+
+    fun toggleThemeMode(currentlyDark: Boolean) {
+        val next = if (currentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
+        setThemeMode(next)
+    }
+
     fun openModal(modal: ActiveModal) {
         _uiState.update { it.copy(activeModal = modal) }
     }
@@ -338,7 +348,8 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun handleVehicleCommand(
         command: VehicleCommand,
         showExitButton: Boolean,
-        isAutoVisible: Boolean
+        isAutoVisible: Boolean,
+        isCurrentlyDark: Boolean = _uiState.value.preferences.themeMode != ThemeMode.LIGHT
     ): Boolean {
         // Media steering-wheel buttons work globally (even in mobile or background)
         when (command) {
@@ -362,7 +373,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
         val state = _uiState.value
         val sidebarCount = AutoNavTab.entries.size + if (showExitButton) 1 else 0
-        val headerCount = 2 // Debug toggle + Refresh
+        val headerCount = 2 // Thème clair/sombre + Actualiser
         val contentCount = contentItemCount(state)
 
         return when (command) {
@@ -439,7 +450,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 true
             }
             VehicleCommand.SELECT -> {
-                activateFocusedItem(showExitButton = showExitButton)
+                activateFocusedItem(showExitButton = showExitButton, isCurrentlyDark = isCurrentlyDark)
                 true
             }
             VehicleCommand.BACK -> {
@@ -499,7 +510,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun activateFocusedItem(showExitButton: Boolean) {
+    private fun activateFocusedItem(showExitButton: Boolean, isCurrentlyDark: Boolean) {
         val state = _uiState.value
         val f = state.autoFocus
         when (f.zone) {
@@ -522,7 +533,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             AutoFocusZone.HEADER -> {
-                if (f.headerIndex == 0) toggleInputDebug() else refreshSelectedCity()
+                if (f.headerIndex == 0) toggleThemeMode(isCurrentlyDark) else refreshSelectedCity()
             }
             AutoFocusZone.CONTENT -> {
                 when (state.selectedAutoTab) {

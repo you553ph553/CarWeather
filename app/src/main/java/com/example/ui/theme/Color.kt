@@ -3,8 +3,7 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 import com.example.data.model.SkyMood
 
-// Material You 2027 / M3 Expressive atmospheric color tokens
-// Rich tonal sky ramps with luminous accent pops and crisp high-contrast ink
+// Material You 2027 / M3 Expressive atmospheric color tokens (Dark + Light adaptive)
 
 val SkySunnyTop = Color(0xFF0E53C9)
 val SkySunnyMid = Color(0xFF2F83F5)
@@ -25,15 +24,16 @@ val SkyNightBottom = Color(0xFF30387A)
 // M3 Expressive dynamic accent & container tokens
 val ExpressiveBlue = Color(0xFFA8C7FA)
 val ExpressiveBlueContainer = Color(0xFF183D78)
+val ExpressiveBlueLight = Color(0xFF0B57D0)
+val ExpressiveBlueLightContainer = Color(0xFFD3E3FD)
 val ExpressiveCyan = Color(0xFF7ADDF5)
 val ExpressiveCyanContainer = Color(0xFF0D4457)
 val ExpressiveViolet = Color(0xFFD0BCFF)
 val ExpressiveVioletContainer = Color(0xFF3E2C6E)
 val ExpressiveSunAmber = Color(0xFFFFD66B)
-val ExpressiveSunContainer = Color(0xFF593D00)
 val ExpressiveCoral = Color(0xFFFFB4A9)
 
-// Android Auto Cockpit high-contrast expressive dark surfaces
+// Android Auto Cockpit surfaces
 val AutoCockpitBg = Color(0xFF070A14)
 val AutoSurfaceCard = Color(0xD4141D31)
 val AutoSurfaceElevated = Color(0xE81E2B47)
@@ -41,10 +41,15 @@ val AutoRailBg = Color(0xFF0B101D)
 val AutoAccentBlue = ExpressiveBlue
 val AutoAccentBlueContainer = ExpressiveBlueContainer
 
-// Text & Ink colors
+// Dark ink defaults (over rich dark/sky imagery)
 val OnSkyPrimary = Color(0xFFFFFFFF)
 val OnSkySecondary = Color(0xE0F2F6FF)
 val OnSkyTertiary = Color(0xB3DCE7FF)
+
+// Light mode crisp ink (over frosted white glass cards)
+val OnLightPrimary = Color(0xFF0E1D33)
+val OnLightSecondary = Color(0xFF334763)
+val OnLightTertiary = Color(0xFF566B88)
 
 // Signature expressive temperature spectrum ramp
 val TempColdBlue = Color(0xFF58C7FF)
@@ -67,7 +72,7 @@ val IconRainBlue = Color(0xFF6CD3FF)
 val IconRainDeep = Color(0xFF2FA8F6)
 val IconLightningAmber = Color(0xFFFFDE3B)
 
-// Status & Advisory colors (M3 Expressive vibrant pastels)
+// Status & Advisory colors
 val StatusOptimal = Color(0xFF6FF2B3)
 val StatusCaution = Color(0xFFFFD86A)
 val StatusWarning = Color(0xFFFF827A)
@@ -95,56 +100,138 @@ data class SkyPalette(
     val accentColor: Color,
     val accentContainer: Color,
     val scrimTop: Color,
-    val scrimBottom: Color
+    val scrimBottom: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textTertiary: Color
 )
 
-fun SkyMood.toPalette(): SkyPalette = when (this) {
-    SkyMood.SUNNY_DAY -> SkyPalette(
-        topColor = SkySunnyTop,
-        midColor = SkySunnyMid,
-        bottomColor = SkySunnyBottom,
-        cardColor = Color(0x470B2E66),
-        cardElevated = Color(0x5E0F3B80),
-        cardBorder = Color(0x40FFFFFF),
-        accentColor = ExpressiveSunAmber,
-        accentContainer = Color(0x55FFD66B),
-        scrimTop = Color(0x4F082759),
-        scrimBottom = Color(0x750A2B61)
-    )
-    SkyMood.CLOUDY_DAY -> SkyPalette(
-        topColor = SkyCloudyTop,
-        midColor = SkyCloudyMid,
-        bottomColor = SkyCloudyBottom,
-        cardColor = Color(0x5C1D2A44),
-        cardElevated = Color(0x73263656),
-        cardBorder = Color(0x3DFFFFFF),
-        accentColor = ExpressiveCyan,
-        accentContainer = Color(0x457ADDF5),
-        scrimTop = Color(0x4F1B263D),
-        scrimBottom = Color(0x7A182238)
-    )
-    SkyMood.RAINY -> SkyPalette(
-        topColor = SkyRainyTop,
-        midColor = SkyRainyMid,
-        bottomColor = SkyRainyBottom,
-        cardColor = Color(0x630C1E36),
-        cardElevated = Color(0x7A112A4A),
-        cardBorder = Color(0x389AD9FF),
-        accentColor = IconRainBlue,
-        accentContainer = Color(0x456CD3FF),
-        scrimTop = Color(0x47081527),
-        scrimBottom = Color(0x82071323)
-    )
-    SkyMood.NIGHT_CLEAR -> SkyPalette(
-        topColor = SkyNightTop,
-        midColor = SkyNightMid,
-        bottomColor = SkyNightBottom,
-        cardColor = Color(0x66161B42),
-        cardElevated = Color(0x8021275B),
-        cardBorder = Color(0x3DD0BCFF),
-        accentColor = ExpressiveViolet,
-        accentContainer = Color(0x45D0BCFF),
-        scrimTop = Color(0x3807091C),
-        scrimBottom = Color(0x78090C26)
-    )
+fun SkyMood.toPalette(isDark: Boolean = true): SkyPalette {
+    if (!isDark) {
+        return when (this) {
+            SkyMood.SUNNY_DAY -> SkyPalette(
+                topColor = Color(0xFF7EC2FF),
+                midColor = Color(0xFFBDE0FF),
+                bottomColor = Color(0xFFEAF5FF),
+                cardColor = Color(0xC9EDF5FF),
+                cardElevated = Color(0xE6F4F9FF),
+                cardBorder = Color(0x5212427F),
+                accentColor = Color(0xFF0B57D0),
+                accentContainer = Color(0xE0D3E3FD),
+                scrimTop = Color(0x38FFFFFF),
+                scrimBottom = Color(0x5EE6F2FF),
+                textPrimary = OnLightPrimary,
+                textSecondary = OnLightSecondary,
+                textTertiary = OnLightTertiary
+            )
+            SkyMood.CLOUDY_DAY -> SkyPalette(
+                topColor = Color(0xFFB8C7DC),
+                midColor = Color(0xFFD5E0EE),
+                bottomColor = Color(0xFFEEF3F9),
+                cardColor = Color(0xD1EEF3FA),
+                cardElevated = Color(0xE6F4F7FC),
+                cardBorder = Color(0x471B3252),
+                accentColor = Color(0xFF155C8C),
+                accentContainer = Color(0xE0D6ECF9),
+                scrimTop = Color(0x40FFFFFF),
+                scrimBottom = Color(0x66E4ECF6),
+                textPrimary = OnLightPrimary,
+                textSecondary = OnLightSecondary,
+                textTertiary = OnLightTertiary
+            )
+            SkyMood.RAINY -> SkyPalette(
+                topColor = Color(0xFF8CAEC8),
+                midColor = Color(0xFFBED4E4),
+                bottomColor = Color(0xFFE1ECF4),
+                cardColor = Color(0xD1EAF3FA),
+                cardElevated = Color(0xE6EFF6FC),
+                cardBorder = Color(0x4F0C3E66),
+                accentColor = Color(0xFF026AA2),
+                accentContainer = Color(0xE0CCEBF9),
+                scrimTop = Color(0x45FFFFFF),
+                scrimBottom = Color(0x6BD9E8F3),
+                textPrimary = OnLightPrimary,
+                textSecondary = OnLightSecondary,
+                textTertiary = OnLightTertiary
+            )
+            SkyMood.NIGHT_CLEAR -> SkyPalette(
+                topColor = Color(0xFFB5BEE8),
+                midColor = Color(0xFFD7DCF5),
+                bottomColor = Color(0xFFEEF0FC),
+                cardColor = Color(0xD1EFF0FA),
+                cardElevated = Color(0xE6F5F4FC),
+                cardBorder = Color(0x4F35236E),
+                accentColor = Color(0xFF4F378B),
+                accentContainer = Color(0xE0EADDFF),
+                scrimTop = Color(0x54F5F4FF),
+                scrimBottom = Color(0x78E8E6FA),
+                textPrimary = OnLightPrimary,
+                textSecondary = OnLightSecondary,
+                textTertiary = OnLightTertiary
+            )
+        }
+    }
+
+    return when (this) {
+        SkyMood.SUNNY_DAY -> SkyPalette(
+            topColor = SkySunnyTop,
+            midColor = SkySunnyMid,
+            bottomColor = SkySunnyBottom,
+            cardColor = Color(0x4D0B2E66),
+            cardElevated = Color(0x660F3B80),
+            cardBorder = Color(0x40FFFFFF),
+            accentColor = ExpressiveSunAmber,
+            accentContainer = Color(0x55FFD66B),
+            scrimTop = Color(0x47082759),
+            scrimBottom = Color(0x6E0A2B61),
+            textPrimary = OnSkyPrimary,
+            textSecondary = OnSkySecondary,
+            textTertiary = OnSkyTertiary
+        )
+        SkyMood.CLOUDY_DAY -> SkyPalette(
+            topColor = SkyCloudyTop,
+            midColor = SkyCloudyMid,
+            bottomColor = SkyCloudyBottom,
+            cardColor = Color(0x5E1D2A44),
+            cardElevated = Color(0x75263656),
+            cardBorder = Color(0x3DFFFFFF),
+            accentColor = ExpressiveCyan,
+            accentContainer = Color(0x457ADDF5),
+            scrimTop = Color(0x471B263D),
+            scrimBottom = Color(0x70182238),
+            textPrimary = OnSkyPrimary,
+            textSecondary = OnSkySecondary,
+            textTertiary = OnSkyTertiary
+        )
+        SkyMood.RAINY -> SkyPalette(
+            topColor = SkyRainyTop,
+            midColor = SkyRainyMid,
+            bottomColor = SkyRainyBottom,
+            cardColor = Color(0x660C1E36),
+            cardElevated = Color(0x7D112A4A),
+            cardBorder = Color(0x389AD9FF),
+            accentColor = IconRainBlue,
+            accentContainer = Color(0x456CD3FF),
+            scrimTop = Color(0x40081527),
+            scrimBottom = Color(0x75071323),
+            textPrimary = OnSkyPrimary,
+            textSecondary = OnSkySecondary,
+            textTertiary = OnSkyTertiary
+        )
+        SkyMood.NIGHT_CLEAR -> SkyPalette(
+            topColor = SkyNightTop,
+            midColor = SkyNightMid,
+            bottomColor = SkyNightBottom,
+            cardColor = Color(0x69161B42),
+            cardElevated = Color(0x8221275B),
+            cardBorder = Color(0x3DD0BCFF),
+            accentColor = ExpressiveViolet,
+            accentContainer = Color(0x45D0BCFF),
+            scrimTop = Color(0x3307091C),
+            scrimBottom = Color(0x6E090C26),
+            textPrimary = OnSkyPrimary,
+            textSecondary = OnSkySecondary,
+            textTertiary = OnSkyTertiary
+        )
+    }
 }

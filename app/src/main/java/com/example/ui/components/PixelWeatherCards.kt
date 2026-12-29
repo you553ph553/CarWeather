@@ -84,6 +84,10 @@ import com.example.ui.theme.ExpressiveSunAmber
 import com.example.ui.theme.ExpressiveViolet
 import com.example.ui.theme.IconRainBlue
 import com.example.ui.theme.IconSunGold
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.OnLightPrimary
+import com.example.ui.theme.OnLightSecondary
+import com.example.ui.theme.OnLightTertiary
 import com.example.ui.theme.OnSkyPrimary
 import com.example.ui.theme.OnSkySecondary
 import com.example.ui.theme.OnSkyTertiary
@@ -147,10 +151,14 @@ fun GlassWeatherCard(
 fun CardSectionHeader(
     icon: ImageVector,
     title: String,
-    tint: Color = OnSkySecondary,
-    iconBg: Color = Color.White.copy(alpha = 0.14f),
+    tint: Color? = null,
+    iconBg: Color? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val resolvedTint = tint ?: if (isDark) OnSkySecondary else OnLightSecondary
+    val resolvedBg = iconBg ?: if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF1A3152).copy(alpha = 0.10f)
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -162,15 +170,15 @@ fun CardSectionHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
-                    .background(iconBg, CircleShape),
+                    .size(32.dp)
+                    .background(resolvedBg, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(15.dp)
+                    tint = resolvedTint,
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Text(
@@ -180,7 +188,7 @@ fun CardSectionHeader(
                     letterSpacing = 0.85.sp,
                     fontWeight = FontWeight.Bold
                 ),
-                color = tint,
+                color = resolvedTint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -196,10 +204,13 @@ fun DrivingAdvisoryBanner(
     borderColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
     val accent = when (advisory.risk) {
-        DrivingRisk.OPTIMAL -> StatusOptimal
-        DrivingRisk.CAUTION -> StatusCaution
-        DrivingRisk.WARNING -> StatusWarning
+        DrivingRisk.OPTIMAL -> if (isDark) StatusOptimal else Color(0xFF0A7D4D)
+        DrivingRisk.CAUTION -> if (isDark) StatusCaution else Color(0xFF9E6A00)
+        DrivingRisk.WARNING -> if (isDark) StatusWarning else Color(0xFFB3261E)
     }
     val icon = when (advisory.risk) {
         DrivingRisk.OPTIMAL -> Icons.Rounded.CheckCircle
@@ -209,7 +220,7 @@ fun DrivingAdvisoryBanner(
 
     GlassWeatherCard(
         containerColor = containerColor,
-        borderColor = accent.copy(alpha = 0.50f),
+        borderColor = accent.copy(alpha = if (isDark) 0.50f else 0.45f),
         shape = ExpressiveShapes.CardOuter,
         modifier = modifier
             .fillMaxWidth()
@@ -222,15 +233,15 @@ fun DrivingAdvisoryBanner(
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .background(accent.copy(alpha = 0.24f), ScallopedCookieShape(lobes = 8, innerRadiusRatio = 0.86f)),
+                    .size(54.dp)
+                    .background(accent.copy(alpha = if (isDark) 0.24f else 0.16f), ScallopedCookieShape(lobes = 8, innerRadiusRatio = 0.86f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -240,13 +251,13 @@ fun DrivingAdvisoryBanner(
                         fontFamily = DmSansFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = OnSkyPrimary
+                    color = primaryInk
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = advisory.detail,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = OnSkySecondary,
+                    color = secondaryInk,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -265,6 +276,11 @@ fun HourlyForecastCard(
     onItemClick: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+    val headerAccent = if (isDark) ExpressiveSunAmber else Color(0xFFB56900)
+    val rainTint = if (isDark) IconRainBlue else Color(0xFF006BA6)
     val listState = rememberLazyListState()
 
     LaunchedEffect(focusedIndex) {
@@ -287,8 +303,8 @@ fun HourlyForecastCard(
                 CardSectionHeader(
                     icon = Icons.Rounded.WbSunny,
                     title = "Prévisions horaires",
-                    tint = ExpressiveSunAmber,
-                    iconBg = ExpressiveSunAmber.copy(alpha = 0.18f)
+                    tint = headerAccent,
+                    iconBg = headerAccent.copy(alpha = 0.16f)
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -303,18 +319,18 @@ fun HourlyForecastCard(
                     val visual = WmoWeatherMapper.map(item.weatherCode, item.isDay).visualType
                     Surface(
                         modifier = Modifier
-                            .width(72.dp)
+                            .width(78.dp)
                             .clip(RoundedCornerShape(26.dp))
                             .let {
                                 if (onItemClick != null) it.clickable { onItemClick(index) } else it
                             },
                         shape = RoundedCornerShape(26.dp),
                         color = when {
-                            isFocused -> Color(0x527ADDF5)
-                            isNow -> Color(0x40FFFFFF)
+                            isFocused -> if (isDark) Color(0x527ADDF5) else Color(0x40007DA6)
+                            isNow -> if (isDark) Color(0x40FFFFFF) else Color(0x241B5BBF)
                             else -> Color.Transparent
                         },
-                        border = if (isFocused) BorderStroke(2.5.dp, ExpressiveCyan) else null
+                        border = if (isFocused) BorderStroke(2.5.dp, if (isDark) ExpressiveCyan else Color(0xFF007DA6)) else null
                     ) {
                         Column(
                             modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
@@ -326,26 +342,36 @@ fun HourlyForecastCard(
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (isNow || isFocused) FontWeight.Bold else FontWeight.SemiBold
                                 ),
-                                color = if (isNow || isFocused) OnSkyPrimary else OnSkySecondary,
+                                color = if (isNow || isFocused) primaryInk else secondaryInk,
                                 maxLines = 1
                             )
-                            PixelWeatherIcon(
-                                visualType = visual,
-                                modifier = Modifier.size(32.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(
+                                        color = if (isDark) Color.Transparent else Color(0x293373C4),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                PixelWeatherIcon(
+                                    visualType = visual,
+                                    modifier = Modifier.size(38.dp)
+                                )
+                            }
                             Text(
                                 text = WeatherFormatters.formatTemp(item.tempC, tempUnit),
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = OnSkyPrimary
+                                color = primaryInk
                             )
                             if (item.precipitationProb >= 10) {
                                 Box(
                                     modifier = Modifier
                                         .clip(ExpressiveShapes.Pill)
-                                        .background(IconRainBlue.copy(alpha = 0.22f))
+                                        .background(rainTint.copy(alpha = 0.16f))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
@@ -354,7 +380,7 @@ fun HourlyForecastCard(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = IconRainBlue,
+                                        color = rainTint,
                                         maxLines = 1
                                     )
                                 }
@@ -369,6 +395,7 @@ fun HourlyForecastCard(
                 Spacer(Modifier.height(12.dp))
                 HourlyTemperatureSparkline(
                     hourly = hourly.take(10),
+                    isDark = isDark,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(34.dp)
@@ -382,6 +409,7 @@ fun HourlyForecastCard(
 @Composable
 private fun HourlyTemperatureSparkline(
     hourly: List<HourlyForecastItem>,
+    isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
@@ -417,7 +445,10 @@ private fun HourlyTemperatureSparkline(
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
-                listOf(ExpressiveCyan.copy(alpha = 0.25f), Color.Transparent)
+                listOf(
+                    (if (isDark) ExpressiveCyan else Color(0xFF007DA6)).copy(alpha = 0.24f),
+                    Color.Transparent
+                )
             )
         )
         drawPath(
@@ -427,8 +458,9 @@ private fun HourlyTemperatureSparkline(
             ),
             style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
         )
-        drawCircle(Color.White.copy(alpha = 0.35f), radius = 6.dp.toPx(), center = points.first())
-        drawCircle(Color.White, radius = 3.5.dp.toPx(), center = points.first())
+        val dotColor = if (isDark) Color.White else Color(0xFF0E1D33)
+        drawCircle(dotColor.copy(alpha = 0.30f), radius = 6.dp.toPx(), center = points.first())
+        drawCircle(dotColor, radius = 3.5.dp.toPx(), center = points.first())
     }
 }
 
@@ -444,6 +476,12 @@ fun DailyForecastCard(
     modifier: Modifier = Modifier
 ) {
     if (daily.isEmpty()) return
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+    val dividerColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF1A3152).copy(alpha = 0.12f)
+    val headerTint = if (isDark) ExpressiveCyan else Color(0xFF006780)
+    val rainTint = if (isDark) IconRainBlue else Color(0xFF006BA6)
     val overallMin = daily.minOf { it.tempMinC }
     val overallMax = daily.maxOf { it.tempMaxC }.coerceAtLeast(overallMin + 1.0)
 
@@ -461,8 +499,8 @@ fun DailyForecastCard(
                 CardSectionHeader(
                     icon = Icons.Rounded.WbTwilight,
                     title = "Prévisions sur 10 jours",
-                    tint = ExpressiveCyan,
-                    iconBg = ExpressiveCyan.copy(alpha = 0.16f)
+                    tint = headerTint,
+                    iconBg = headerTint.copy(alpha = 0.16f)
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -475,8 +513,8 @@ fun DailyForecastCard(
                         .clip(RoundedCornerShape(18.dp))
                         .let { if (onRowClick != null) it.clickable { onRowClick(index) } else it },
                     shape = RoundedCornerShape(18.dp),
-                    color = if (isFocused) Color(0x457ADDF5) else Color.Transparent,
-                    border = if (isFocused) BorderStroke(2.5.dp, ExpressiveCyan) else null
+                    color = if (isFocused) (if (isDark) Color(0x457ADDF5) else Color(0x33007DA6)) else Color.Transparent,
+                    border = if (isFocused) BorderStroke(2.5.dp, if (isDark) ExpressiveCyan else Color(0xFF007DA6)) else null
                 ) {
                     Row(
                         modifier = Modifier
@@ -489,23 +527,33 @@ fun DailyForecastCard(
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontWeight = if (index == 0 || isFocused) FontWeight.Bold else FontWeight.SemiBold
                             ),
-                            color = OnSkyPrimary,
+                            color = primaryInk,
                             modifier = Modifier.width(50.dp),
                             maxLines = 1
                         )
                         Column(
-                            modifier = Modifier.width(46.dp),
+                            modifier = Modifier.width(52.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            PixelWeatherIcon(
-                                visualType = visual,
-                                modifier = Modifier.size(30.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(
+                                        color = if (isDark) Color.Transparent else Color(0x263373C4),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                PixelWeatherIcon(
+                                    visualType = visual,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
                             if (day.precipitationProb >= 15) {
                                 Text(
                                     text = "${day.precipitationProb}%",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    color = IconRainBlue,
+                                    color = rainTint,
                                     maxLines = 1
                                 )
                             }
@@ -516,7 +564,7 @@ fun DailyForecastCard(
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = FontWeight.Medium
                             ),
-                            color = OnSkySecondary,
+                            color = secondaryInk,
                             modifier = Modifier.width(38.dp)
                         )
                         TemperatureRangeBar(
@@ -525,6 +573,7 @@ fun DailyForecastCard(
                             overallMin = overallMin,
                             overallMax = overallMax,
                             currentTemp = if (index == 0) currentTempC else null,
+                            isDark = isDark,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(8.dp)
@@ -536,14 +585,14 @@ fun DailyForecastCard(
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = OnSkyPrimary,
+                            color = primaryInk,
                             modifier = Modifier.width(38.dp)
                         )
                     }
                 }
                 if (index < daily.lastIndex && !isFocused) {
                     HorizontalDivider(
-                        color = Color.White.copy(alpha = 0.10f),
+                        color = dividerColor,
                         thickness = 1.dp,
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
@@ -560,6 +609,7 @@ private fun TemperatureRangeBar(
     overallMin: Double,
     overallMax: Double,
     currentTemp: Double?,
+    isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
@@ -569,7 +619,7 @@ private fun TemperatureRangeBar(
         val r = size.height / 2f
 
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.16f),
+            color = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF1A3152).copy(alpha = 0.14f),
             topLeft = Offset.Zero,
             size = size,
             cornerRadius = CornerRadius(r, r)
@@ -740,6 +790,14 @@ fun WindCompassCard(
     shape: Shape = ExpressiveShapes.CardStandard,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+    val accentTint = if (isDark) ExpressiveCyan else Color(0xFF006780)
+    val compassRingColor = if (isDark) Color.White.copy(alpha = 0.22f) else Color(0xFF1A3152).copy(alpha = 0.24f)
+    val tickColor = if (isDark) Color.White.copy(alpha = 0.65f) else Color(0xFF1A3152).copy(alpha = 0.55f)
+    val tailColor = if (isDark) Color.White else Color(0xFF0E1D33)
+
     GlassWeatherCard(
         containerColor = containerColor,
         borderColor = borderColor,
@@ -753,8 +811,8 @@ fun WindCompassCard(
             CardSectionHeader(
                 icon = Icons.Rounded.Air,
                 title = "Vent",
-                tint = ExpressiveCyan,
-                iconBg = ExpressiveCyan.copy(alpha = 0.16f)
+                tint = accentTint,
+                iconBg = accentTint.copy(alpha = 0.16f)
             )
             Box(
                 modifier = Modifier
@@ -767,7 +825,7 @@ fun WindCompassCard(
                     val r = size.minDimension / 2f - 4f
 
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.22f),
+                        color = compassRingColor,
                         radius = r,
                         center = c,
                         style = Stroke(width = 2.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 7f)))
@@ -776,14 +834,14 @@ fun WindCompassCard(
                         val rad = Math.toRadians((deg - 90).toDouble())
                         val p1 = Offset(c.x + (r - 6f) * cos(rad).toFloat(), c.y + (r - 6f) * sin(rad).toFloat())
                         val p2 = Offset(c.x + (r + 3f) * cos(rad).toFloat(), c.y + (r + 3f) * sin(rad).toFloat())
-                        drawLine(Color.White.copy(alpha = 0.65f), p1, p2, strokeWidth = 3f, cap = StrokeCap.Round)
+                        drawLine(tickColor, p1, p2, strokeWidth = 3f, cap = StrokeCap.Round)
                     }
                     val arrowRad = Math.toRadians((directionDeg - 90).toDouble())
                     val tip = Offset(c.x + (r - 10f) * cos(arrowRad).toFloat(), c.y + (r - 10f) * sin(arrowRad).toFloat())
                     val tail = Offset(c.x - (r - 18f) * cos(arrowRad).toFloat(), c.y - (r - 18f) * sin(arrowRad).toFloat())
-                    drawLine(ExpressiveCyan, tail, tip, strokeWidth = 3.5.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(ExpressiveCyan, radius = 4.5.dp.toPx(), center = tip)
-                    drawCircle(Color.White, radius = 3.dp.toPx(), center = tail)
+                    drawLine(accentTint, tail, tip, strokeWidth = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(accentTint, radius = 4.5.dp.toPx(), center = tip)
+                    drawCircle(tailColor, radius = 3.dp.toPx(), center = tail)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -792,19 +850,19 @@ fun WindCompassCard(
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = OnSkyPrimary
+                        color = primaryInk
                     )
                     Text(
                         text = "${WeatherFormatters.formatWind(windSpeedKmh, windUnit).substringAfter(" ")} ${WeatherFormatters.compassDirectionFr(directionDeg)}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = OnSkySecondary
+                        color = secondaryInk
                     )
                 }
             }
             Text(
                 text = "Rafales ${WeatherFormatters.formatWind(windGustsKmh, windUnit)}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = OnSkySecondary,
+                color = secondaryInk,
                 maxLines = 1
             )
         }
@@ -822,6 +880,11 @@ fun SunriseSunsetCard(
     shape: Shape = ExpressiveShapes.CardStandard,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val tertiaryInk = if (isDark) OnSkyTertiary else OnLightTertiary
+    val headerTint = if (isDark) ExpressiveSunAmber else Color(0xFFB56900)
+    val horizonColor = if (isDark) Color.White.copy(alpha = 0.25f) else Color(0xFF1A3152).copy(alpha = 0.28f)
     val sunriseTime = WeatherFormatters.formatTimeOnly(sunriseIso)
     val sunsetTime = WeatherFormatters.formatTimeOnly(sunsetIso)
     val progress = computeSunArcProgress(sunriseIso, sunsetIso, localTimeIso, isDay)
@@ -839,8 +902,8 @@ fun SunriseSunsetCard(
             CardSectionHeader(
                 icon = Icons.Rounded.WbTwilight,
                 title = "Soleil",
-                tint = ExpressiveSunAmber,
-                iconBg = ExpressiveSunAmber.copy(alpha = 0.18f)
+                tint = headerTint,
+                iconBg = headerTint.copy(alpha = 0.16f)
             )
             Box(
                 modifier = Modifier
@@ -853,7 +916,7 @@ fun SunriseSunsetCard(
                     val horizonY = h * 0.78f
 
                     drawLine(
-                        color = Color.White.copy(alpha = 0.25f),
+                        color = horizonColor,
                         start = Offset(0f, horizonY),
                         end = Offset(w, horizonY),
                         strokeWidth = 2.dp.toPx(),
@@ -900,19 +963,19 @@ fun SunriseSunsetCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(text = "Lever", style = MaterialTheme.typography.labelSmall, color = OnSkyTertiary)
+                    Text(text = "Lever", style = MaterialTheme.typography.labelSmall, color = tertiaryInk)
                     Text(
                         text = sunriseTime,
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold),
-                        color = OnSkyPrimary
+                        color = primaryInk
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(text = "Coucher", style = MaterialTheme.typography.labelSmall, color = OnSkyTertiary)
+                    Text(text = "Coucher", style = MaterialTheme.typography.labelSmall, color = tertiaryInk)
                     Text(
                         text = sunsetTime,
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold),
-                        color = OnSkyPrimary
+                        color = primaryInk
                     )
                 }
             }
@@ -944,6 +1007,10 @@ fun UvIndexCard(
     shape: Shape = ExpressiveShapes.CardStandard,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+    val headerTint = if (isDark) ExpressiveSunAmber else Color(0xFFB56900)
     val label = WeatherFormatters.uvLabelFr(uvIndex)
     val frac = (uvIndex / 11.0).toFloat().coerceIn(0f, 1f)
 
@@ -960,8 +1027,8 @@ fun UvIndexCard(
             CardSectionHeader(
                 icon = Icons.Rounded.WbSunny,
                 title = "Indice UV",
-                tint = ExpressiveSunAmber,
-                iconBg = ExpressiveSunAmber.copy(alpha = 0.18f)
+                tint = headerTint,
+                iconBg = headerTint.copy(alpha = 0.16f)
             )
             Column {
                 Text(
@@ -970,12 +1037,12 @@ fun UvIndexCard(
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = OnSkyPrimary
+                    color = primaryInk
                 )
                 Text(
                     text = label,
                     style = MaterialTheme.typography.titleSmall,
-                    color = OnSkySecondary
+                    color = secondaryInk
                 )
             }
             Canvas(
@@ -1010,6 +1077,12 @@ fun PrecipitationCard(
     shape: Shape = ExpressiveShapes.CardStandard,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+    val rainTint = if (isDark) IconRainBlue else Color(0xFF006BA6)
+    val trackColor = if (isDark) Color.White.copy(alpha = 0.18f) else Color(0xFF1A3152).copy(alpha = 0.14f)
+
     GlassWeatherCard(
         containerColor = containerColor,
         borderColor = borderColor,
@@ -1023,8 +1096,8 @@ fun PrecipitationCard(
             CardSectionHeader(
                 icon = Icons.Rounded.Grain,
                 title = "Pluie",
-                tint = IconRainBlue,
-                iconBg = IconRainBlue.copy(alpha = 0.18f)
+                tint = rainTint,
+                iconBg = rainTint.copy(alpha = 0.16f)
             )
             Column {
                 Text(
@@ -1033,12 +1106,12 @@ fun PrecipitationCard(
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = OnSkyPrimary
+                    color = primaryInk
                 )
                 Text(
                     text = "${String.format("%.1f", precipMm)} mm actuels",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = OnSkySecondary
+                    color = secondaryInk
                 )
             }
             Canvas(
@@ -1048,7 +1121,7 @@ fun PrecipitationCard(
             ) {
                 val r = size.height / 2f
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.18f),
+                    color = trackColor,
                     topLeft = Offset.Zero,
                     size = size,
                     cornerRadius = CornerRadius(r, r)
@@ -1056,7 +1129,7 @@ fun PrecipitationCard(
                 val fillW = (size.width * (precipProb / 100f)).coerceAtLeast(if (precipProb > 0) size.height else 0f)
                 if (fillW > 0f) {
                     drawRoundRect(
-                        brush = Brush.horizontalGradient(listOf(IconRainBlue, ExpressiveCyan)),
+                        brush = Brush.horizontalGradient(listOf(rainTint, ExpressiveCyan)),
                         topLeft = Offset.Zero,
                         size = Size(fillW, size.height),
                         cornerRadius = CornerRadius(r, r)
@@ -1074,13 +1147,16 @@ fun AirQualityCard(
     borderColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
     val frac = (aqi.europeanAqi / 100f).coerceIn(0f, 1f)
     val badgeColor = when {
-        aqi.europeanAqi <= 20 -> AqiExcellent
-        aqi.europeanAqi <= 40 -> AqiGood
-        aqi.europeanAqi <= 60 -> AqiModerate
-        aqi.europeanAqi <= 80 -> AqiPoor
-        else -> AqiBad
+        aqi.europeanAqi <= 20 -> if (isDark) AqiExcellent else Color(0xFF0A7D4D)
+        aqi.europeanAqi <= 40 -> if (isDark) AqiGood else Color(0xFF4F7A00)
+        aqi.europeanAqi <= 60 -> if (isDark) AqiModerate else Color(0xFF9E6A00)
+        aqi.europeanAqi <= 80 -> if (isDark) AqiPoor else Color(0xFFB35300)
+        else -> if (isDark) AqiBad else Color(0xFFB3261E)
     }
 
     GlassWeatherCard(
@@ -1097,12 +1173,12 @@ fun AirQualityCard(
                 icon = Icons.Rounded.Speed,
                 title = "Qualité de l'air",
                 tint = badgeColor,
-                iconBg = badgeColor.copy(alpha = 0.18f),
+                iconBg = badgeColor.copy(alpha = 0.16f),
                 trailing = {
                     Surface(
-                        color = badgeColor.copy(alpha = 0.24f),
+                        color = badgeColor.copy(alpha = if (isDark) 0.24f else 0.14f),
                         shape = ExpressiveShapes.Pill,
-                        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.55f))
+                        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.50f))
                     ) {
                         Text(
                             text = aqi.labelFr,
@@ -1123,12 +1199,12 @@ fun AirQualityCard(
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = OnSkyPrimary
+                    color = primaryInk
                 )
                 Text(
                     text = "IQA • ${aqi.adviceFr}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = OnSkySecondary,
+                    color = secondaryInk,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = 5.dp)
@@ -1172,20 +1248,24 @@ private fun PollutantChip(
     shape: Shape,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val tertiaryInk = if (isDark) OnSkyTertiary else OnLightTertiary
+
     Surface(
         modifier = modifier,
-        color = Color.White.copy(alpha = 0.12f),
+        color = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFF1A3152).copy(alpha = 0.08f),
         shape = shape
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = OnSkyTertiary)
+            Text(text = label, style = MaterialTheme.typography.labelSmall, color = tertiaryInk)
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge.copy(fontFamily = OutfitFontFamily),
-                color = OnSkyPrimary
+                color = primaryInk
             )
         }
     }
@@ -1200,7 +1280,13 @@ fun HumidityCard(
     shape: Shape = ExpressiveShapes.CardStandard,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+    val rainTint = if (isDark) IconRainBlue else Color(0xFF006BA6)
+    val trackColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF1A3152).copy(alpha = 0.14f)
     val sweep = (humidity / 100f) * 260f
+
     GlassWeatherCard(
         containerColor = containerColor,
         borderColor = borderColor,
@@ -1214,8 +1300,8 @@ fun HumidityCard(
             CardSectionHeader(
                 icon = Icons.Rounded.WaterDrop,
                 title = "Humidité",
-                tint = IconRainBlue,
-                iconBg = IconRainBlue.copy(alpha = 0.18f)
+                tint = rainTint,
+                iconBg = rainTint.copy(alpha = 0.16f)
             )
             Box(
                 modifier = Modifier
@@ -1226,14 +1312,14 @@ fun HumidityCard(
                 Canvas(modifier = Modifier.size(90.dp)) {
                     val stroke = 10.dp.toPx()
                     drawArc(
-                        color = Color.White.copy(alpha = 0.16f),
+                        color = trackColor,
                         startAngle = 140f,
                         sweepAngle = 260f,
                         useCenter = false,
                         style = Stroke(width = stroke, cap = StrokeCap.Round)
                     )
                     drawArc(
-                        brush = Brush.horizontalGradient(listOf(TempColdBlue, IconRainBlue, ExpressiveViolet)),
+                        brush = Brush.horizontalGradient(listOf(TempColdBlue, rainTint, ExpressiveViolet)),
                         startAngle = 140f,
                         sweepAngle = sweep,
                         useCenter = false,
@@ -1246,13 +1332,13 @@ fun HumidityCard(
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = OnSkyPrimary
+                    color = primaryInk
                 )
             }
             Text(
                 text = "Point de rosée ${dewPointC.roundToInt()}°",
                 style = MaterialTheme.typography.bodyMedium,
-                color = OnSkySecondary,
+                color = secondaryInk,
                 maxLines = 1
             )
         }
@@ -1270,6 +1356,10 @@ fun CompactMetricCard(
     shape: Shape = ExpressiveShapes.CardStandard,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
+    val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
+
     GlassWeatherCard(
         containerColor = containerColor,
         borderColor = borderColor,
@@ -1293,13 +1383,13 @@ fun CompactMetricCard(
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = OnSkyPrimary,
+                    color = primaryInk,
                     maxLines = 1
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = OnSkySecondary,
+                    color = secondaryInk,
                     maxLines = 1
                 )
             }

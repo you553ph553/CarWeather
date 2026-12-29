@@ -24,8 +24,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MyLocation
@@ -66,9 +69,11 @@ import com.example.ui.components.HourlyForecastCard
 import com.example.ui.components.PixelWeatherIcon
 import com.example.ui.theme.AutoAccentBlue
 import com.example.ui.theme.DmSansFontFamily
+import com.example.ui.theme.ExpressiveBlueLight
 import com.example.ui.theme.ExpressiveShapes
+import com.example.ui.theme.ExpressiveSunAmber
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.OnSkyPrimary
-import com.example.ui.theme.OnSkySecondary
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.ScallopedCookieShape
 import com.example.ui.theme.toPalette
@@ -81,12 +86,18 @@ fun PixelWeatherMobileScreen(
     uiState: WeatherUiState,
     onOpenModal: (ActiveModal) -> Unit,
     onRefresh: () -> Unit,
+    onToggleTheme: () -> Unit,
     onEnterAutoMode: () -> Unit,
     onStatusConsumed: () -> Unit
 ) {
+    val isDark = LocalIsDarkTheme.current
     val snapshot = uiState.selectedSnapshot
     val skyMood = snapshot?.condition?.skyMood ?: SkyMood.SUNNY_DAY
-    val palette = skyMood.toPalette()
+    val palette = skyMood.toPalette(isDark)
+    val primaryInk = palette.textPrimary
+    val secondaryInk = palette.textSecondary
+    val pillBg = if (isDark) Color(0x3DFFFFFF) else Color(0xB8FFFFFF)
+    val pillBorder = if (isDark) Color(0x47FFFFFF) else Color(0x33122A4A)
 
     LaunchedEffect(uiState.statusMessage) {
         if (uiState.statusMessage != null) {
@@ -101,7 +112,7 @@ fun PixelWeatherMobileScreen(
             targetState = skyMood,
             label = "sky_background"
         ) { mood ->
-            val p = mood.toPalette()
+            val p = mood.toPalette(isDark)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -158,8 +169,8 @@ fun PixelWeatherMobileScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0x3DFFFFFF),
-                        border = BorderStroke(1.dp, Color(0x47FFFFFF))
+                        color = pillBg,
+                        border = BorderStroke(1.dp, pillBorder)
                     ) {
                         IconButton(
                             onClick = { onOpenModal(ActiveModal.CITIES) },
@@ -168,7 +179,7 @@ fun PixelWeatherMobileScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Menu,
                                 contentDescription = "Gérer les villes enregistrées",
-                                tint = OnSkyPrimary
+                                tint = primaryInk
                             )
                         }
                     }
@@ -189,13 +200,13 @@ fun PixelWeatherMobileScreen(
                             Icon(
                                 imageVector = Icons.Rounded.DirectionsCar,
                                 contentDescription = null,
-                                tint = OnSkyPrimary,
+                                tint = primaryInk,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "Mode Auto",
                                 style = MaterialTheme.typography.labelLarge.copy(fontFamily = DmSansFontFamily),
-                                color = OnSkyPrimary
+                                color = primaryInk
                             )
                         }
                     }
@@ -204,8 +215,24 @@ fun PixelWeatherMobileScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Surface(
                         shape = ExpressiveShapes.ClusterLeft,
-                        color = Color(0x3DFFFFFF),
-                        border = BorderStroke(1.dp, Color(0x40FFFFFF))
+                        color = pillBg,
+                        border = BorderStroke(1.dp, pillBorder)
+                    ) {
+                        IconButton(
+                            onClick = onToggleTheme,
+                            modifier = Modifier.testTag("mobile_theme_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = if (isDark) "Passer en mode clair" else "Passer en mode sombre",
+                                tint = if (isDark) ExpressiveSunAmber else ExpressiveBlueLight
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = pillBg,
+                        border = BorderStroke(1.dp, pillBorder)
                     ) {
                         IconButton(
                             onClick = onRefresh,
@@ -214,22 +241,22 @@ fun PixelWeatherMobileScreen(
                             if (uiState.isRefreshing) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
-                                    color = OnSkyPrimary,
+                                    color = primaryInk,
                                     strokeWidth = 2.dp
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = "Actualiser la météo",
-                                    tint = OnSkyPrimary
+                                    tint = primaryInk
                                 )
                             }
                         }
                     }
                     Surface(
                         shape = ExpressiveShapes.ClusterRight,
-                        color = Color(0x3DFFFFFF),
-                        border = BorderStroke(1.dp, Color(0x40FFFFFF))
+                        color = pillBg,
+                        border = BorderStroke(1.dp, pillBorder)
                     ) {
                         IconButton(
                             onClick = { onOpenModal(ActiveModal.SETTINGS) },
@@ -238,7 +265,7 @@ fun PixelWeatherMobileScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Tune,
                                 contentDescription = "Paramètres des unités",
-                                tint = OnSkyPrimary
+                                tint = primaryInk
                             )
                         }
                     }
@@ -255,11 +282,11 @@ fun PixelWeatherMobileScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator(color = OnSkyPrimary)
+                            CircularProgressIndicator(color = primaryInk)
                             Text(
                                 text = "Chargement météo en direct…",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = OnSkyPrimary
+                                color = primaryInk
                             )
                         }
                     }
@@ -278,14 +305,14 @@ fun PixelWeatherMobileScreen(
                             Text(
                                 text = uiState.errorMessage ?: "Impossible de récupérer la météo.",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = OnSkyPrimary
+                                color = primaryInk
                             )
                             Button(
                                 onClick = onRefresh,
                                 shape = ExpressiveShapes.Pill,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White,
-                                    contentColor = Color(0xFF0B2545)
+                                    containerColor = if (isDark) Color.White else Color(0xFF0B57D0),
+                                    contentColor = if (isDark) Color(0xFF0B2545) else Color.White
                                 ),
                                 modifier = Modifier.testTag("retry_weather_button")
                             ) {
@@ -314,8 +341,8 @@ fun PixelWeatherMobileScreen(
                                         .clip(ExpressiveShapes.Pill)
                                         .clickable { onOpenModal(ActiveModal.CITIES) },
                                     shape = ExpressiveShapes.Pill,
-                                    color = Color(0x2EFFFFFF),
-                                    border = BorderStroke(1.dp, Color(0x38FFFFFF))
+                                    color = if (isDark) Color(0x2EFFFFFF) else Color(0xA6FFFFFF),
+                                    border = BorderStroke(1.dp, if (isDark) Color(0x38FFFFFF) else Color(0x33122A4A))
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -334,7 +361,7 @@ fun PixelWeatherMobileScreen(
                                                 fontFamily = OutfitFontFamily,
                                                 fontWeight = FontWeight.SemiBold
                                             ),
-                                            color = OnSkyPrimary,
+                                            color = primaryInk,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -362,7 +389,7 @@ fun PixelWeatherMobileScreen(
                                                 lineHeight = 118.sp,
                                                 letterSpacing = (-5.5).sp
                                             ),
-                                            color = OnSkyPrimary
+                                            color = primaryInk
                                         )
                                         Text(
                                             text = snapshot.condition.labelFr,
@@ -370,29 +397,29 @@ fun PixelWeatherMobileScreen(
                                                 fontFamily = OutfitFontFamily,
                                                 fontWeight = FontWeight.SemiBold
                                             ),
-                                            color = OnSkyPrimary
+                                            color = primaryInk
                                         )
                                         Spacer(Modifier.height(8.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Surface(
                                                 shape = ExpressiveShapes.ClusterLeft,
-                                                color = Color(0x38FFFFFF)
+                                                color = if (isDark) Color(0x38FFFFFF) else Color(0xB3FFFFFF)
                                             ) {
                                                 Text(
                                                     text = "Ressenti ${WeatherFormatters.formatTemp(snapshot.feelsLikeC, uiState.preferences.tempUnit)}",
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    color = OnSkyPrimary,
+                                                    color = primaryInk,
                                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                                 )
                                             }
                                             Surface(
                                                 shape = ExpressiveShapes.ClusterRight,
-                                                color = Color(0x28FFFFFF)
+                                                color = if (isDark) Color(0x28FFFFFF) else Color(0x99FFFFFF)
                                             ) {
                                                 Text(
                                                     text = "Max ${WeatherFormatters.formatTemp(snapshot.tempMaxTodayC, uiState.preferences.tempUnit)} • Min ${WeatherFormatters.formatTemp(snapshot.tempMinTodayC, uiState.preferences.tempUnit)}",
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    color = OnSkySecondary,
+                                                    color = secondaryInk,
                                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                                 )
                                             }
@@ -405,7 +432,8 @@ fun PixelWeatherMobileScreen(
                                             .size(148.dp)
                                             .background(
                                                 brush = Brush.radialGradient(
-                                                    listOf(Color(0x40FFFFFF), Color(0x18FFFFFF))
+                                                    if (isDark) listOf(Color(0x40FFFFFF), Color(0x18FFFFFF))
+                                                    else listOf(Color(0x453373C4), Color(0x203373C4))
                                                 ),
                                                 shape = ScallopedCookieShape(lobes = 10, innerRadiusRatio = 0.88f)
                                             ),
@@ -436,7 +464,8 @@ fun PixelWeatherMobileScreen(
                                                 .width(if (isCurrent) 24.dp else 7.dp)
                                                 .clip(CircleShape)
                                                 .background(
-                                                    if (isCurrent) palette.accentColor else Color.White.copy(alpha = 0.35f)
+                                                    if (isCurrent) palette.accentColor
+                                                    else (if (isDark) Color.White.copy(alpha = 0.35f) else Color(0xFF0E1D33).copy(alpha = 0.28f))
                                                 )
                                         )
                                     }
@@ -490,7 +519,7 @@ fun PixelWeatherMobileScreen(
                                 Text(
                                     text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo (${WeatherFormatters.formatTimeOnly(snapshot.localTimeIso)})",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = OnSkySecondary.copy(alpha = 0.80f)
+                                    color = secondaryInk.copy(alpha = 0.85f)
                                 )
                             }
                         }
