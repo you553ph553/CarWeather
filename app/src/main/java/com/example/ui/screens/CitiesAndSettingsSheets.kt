@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.data.model.SavedCity
 import com.example.data.model.SkyMood
 import com.example.data.model.TemperatureUnit
@@ -68,11 +69,13 @@ import com.example.ui.theme.AutoAccentBlue
 import com.example.ui.theme.AutoAccentBlueContainer
 import com.example.ui.theme.AutoCockpitBg
 import com.example.ui.theme.AutoSurfaceCard
+import com.example.ui.theme.ExpressiveShapes
 import com.example.ui.theme.IconRainBlue
 import com.example.ui.theme.OnSkyPrimary
 import com.example.ui.theme.OnSkySecondary
 import com.example.ui.theme.OnSkyTertiary
 import com.example.ui.theme.OutfitFontFamily
+import com.example.ui.theme.ScallopedCookieShape
 import com.example.ui.theme.toPalette
 
 @Composable
@@ -300,7 +303,7 @@ fun CitiesManagerScreen(
                         val snap = snapshots[city.id]
                         val isSelected = city.id == selectedCityId
                         val palette = (snap?.condition?.skyMood ?: SkyMood.NIGHT_CLEAR).toPalette()
-                        val cardShape = RoundedCornerShape(26.dp)
+                        val cardShape = ExpressiveShapes.CardOuter
 
                         Box(
                             modifier = Modifier
@@ -668,10 +671,10 @@ fun SettingsOverlayScreen(
 
                 Surface(
                     color = Color.White.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = ExpressiveShapes.CardStandard
                 ) {
                     Text(
-                        text = "Compatible Android Auto : cette application expose un service Car App Library dédié (catégorie Météo) et un cockpit de conduite intégré.",
+                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Material You 2027\nCompatible Android Auto : service Car App Library dédié (catégorie Météo) et cockpit intégré.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = OnSkySecondary,
                         modifier = Modifier.padding(14.dp)

@@ -3,85 +3,97 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 import com.example.data.model.SkyMood
 
-// Core atmospheric tokens inspired by Google Pixel Weather
-val SkySunnyTop = Color(0xFF1565C0)
-val SkySunnyMid = Color(0xFF2B88DF)
-val SkySunnyBottom = Color(0xFF7EC8F2)
+// Material You 2027 / M3 Expressive atmospheric color tokens
+// Rich tonal sky ramps with luminous accent pops and crisp high-contrast ink
 
-val SkyCloudyTop = Color(0xFF475B70)
-val SkyCloudyMid = Color(0xFF64788E)
-val SkyCloudyBottom = Color(0xFF8FA1B4)
+val SkySunnyTop = Color(0xFF0E53C9)
+val SkySunnyMid = Color(0xFF2F83F5)
+val SkySunnyBottom = Color(0xFF83D4FF)
 
-val SkyRainyTop = Color(0xFF1A2D3E)
-val SkyRainyMid = Color(0xFF264053)
-val SkyRainyBottom = Color(0xFF3E5B6E)
+val SkyCloudyTop = Color(0xFF3E4E6E)
+val SkyCloudyMid = Color(0xFF5F7096)
+val SkyCloudyBottom = Color(0xFF93A5C9)
 
-val SkyNightTop = Color(0xFF0A1026)
-val SkyNightMid = Color(0xFF141E3E)
-val SkyNightBottom = Color(0xFF25375C)
+val SkyRainyTop = Color(0xFF132642)
+val SkyRainyMid = Color(0xFF1E3E62)
+val SkyRainyBottom = Color(0xFF386487)
 
-// Glass card surfaces matching Material You translucent weather tiles
-val GlassSurfaceLight = Color(0x30FFFFFF)
-val GlassSurfaceDark = Color(0x420C1A2B)
-val GlassBorder = Color(0x38FFFFFF)
-val GlassBorderStrong = Color(0x55FFFFFF)
-val GlassPillActive = Color(0x40FFFFFF)
+val SkyNightTop = Color(0xFF090B24)
+val SkyNightMid = Color(0xFF171B4B)
+val SkyNightBottom = Color(0xFF30387A)
 
-// Android Auto Cockpit high-contrast dark surfaces
-val AutoCockpitBg = Color(0xFF090D16)
-val AutoSurfaceCard = Color(0xCC161F30)
-val AutoSurfaceElevated = Color(0xE61F2A3F)
-val AutoRailBg = Color(0xFF0E1420)
-val AutoAccentBlue = Color(0xFF8AB4F8)
-val AutoAccentBlueContainer = Color(0xFF1C3A63)
+// M3 Expressive dynamic accent & container tokens
+val ExpressiveBlue = Color(0xFFA8C7FA)
+val ExpressiveBlueContainer = Color(0xFF183D78)
+val ExpressiveCyan = Color(0xFF7ADDF5)
+val ExpressiveCyanContainer = Color(0xFF0D4457)
+val ExpressiveViolet = Color(0xFFD0BCFF)
+val ExpressiveVioletContainer = Color(0xFF3E2C6E)
+val ExpressiveSunAmber = Color(0xFFFFD66B)
+val ExpressiveSunContainer = Color(0xFF593D00)
+val ExpressiveCoral = Color(0xFFFFB4A9)
 
-// Text colors
+// Android Auto Cockpit high-contrast expressive dark surfaces
+val AutoCockpitBg = Color(0xFF070A14)
+val AutoSurfaceCard = Color(0xD4141D31)
+val AutoSurfaceElevated = Color(0xE81E2B47)
+val AutoRailBg = Color(0xFF0B101D)
+val AutoAccentBlue = ExpressiveBlue
+val AutoAccentBlueContainer = ExpressiveBlueContainer
+
+// Text & Ink colors
 val OnSkyPrimary = Color(0xFFFFFFFF)
-val OnSkySecondary = Color(0xD6FFFFFF)
-val OnSkyTertiary = Color(0xA6FFFFFF)
+val OnSkySecondary = Color(0xE0F2F6FF)
+val OnSkyTertiary = Color(0xB3DCE7FF)
 
-// Signature Pixel Weather temperature range gradient
-val TempColdBlue = Color(0xFF4FC3F7)
-val TempCoolCyan = Color(0xFF64D8CB)
-val TempMildMint = Color(0xFFB4E67E)
-val TempWarmYellow = Color(0xFFFFD54F)
-val TempHotOrange = Color(0xFFFF9800)
-val TempPeakCoral = Color(0xFFFF6D5E)
+// Signature expressive temperature spectrum ramp
+val TempColdBlue = Color(0xFF58C7FF)
+val TempCoolCyan = Color(0xFF5BE4D5)
+val TempMildMint = Color(0xFFB5F07F)
+val TempWarmYellow = Color(0xFFFFDE67)
+val TempHotOrange = Color(0xFFFF9B42)
+val TempPeakCoral = Color(0xFFFF686B)
 
-// Weather iconography palette
-val IconSunGold = Color(0xFFFFC928)
-val IconSunGlow = Color(0xFFFFE082)
-val IconMoonSilver = Color(0xFFE3ECFA)
+// Expressive multi-layered weather icon palette
+val IconSunGold = Color(0xFFFFCC29)
+val IconSunCore = Color(0xFFFFEE85)
+val IconSunGlow = Color(0xFFFFE07D)
+val IconMoonSilver = Color(0xFFEAF1FF)
+val IconMoonShadow = Color(0xFFAFC4EA)
 val IconCloudWhite = Color(0xFFFFFFFF)
-val IconCloudShadow = Color(0xFFD5E1EE)
-val IconCloudDark = Color(0xFF9EB0C4)
-val IconRainBlue = Color(0xFF6BC5FF)
-val IconLightningAmber = Color(0xFFFFD93D)
+val IconCloudShadow = Color(0xFFD3E1F5)
+val IconCloudDark = Color(0xFF93AACB)
+val IconRainBlue = Color(0xFF6CD3FF)
+val IconRainDeep = Color(0xFF2FA8F6)
+val IconLightningAmber = Color(0xFFFFDE3B)
 
-// Status & Advisory colors
-val StatusOptimal = Color(0xFF6FE3A0)
-val StatusCaution = Color(0xFFFFD166)
-val StatusWarning = Color(0xFFFF7A6E)
+// Status & Advisory colors (M3 Expressive vibrant pastels)
+val StatusOptimal = Color(0xFF6FF2B3)
+val StatusCaution = Color(0xFFFFD86A)
+val StatusWarning = Color(0xFFFF827A)
 
-val AqiExcellent = Color(0xFF4AD991)
-val AqiGood = Color(0xFFA3E635)
-val AqiModerate = Color(0xFFFACC15)
-val AqiPoor = Color(0xFFFB923C)
-val AqiBad = Color(0xFFF87171)
+val AqiExcellent = Color(0xFF4BE89E)
+val AqiGood = Color(0xFFB2EE49)
+val AqiModerate = Color(0xFFFFDE4D)
+val AqiPoor = Color(0xFFFF9A45)
+val AqiBad = Color(0xFFFF6D78)
 
 // Material 3 Theme seed tokens
-val PrimaryBlue = Color(0xFF8AB4F8)
-val OnPrimaryDark = Color(0xFF062E6F)
-val SecondarySky = Color(0xFFBCE3FF)
-val SurfaceDark = Color(0xFF0F1724)
-val SurfaceVariantDark = Color(0xFF1D293B)
+val PrimaryBlue = ExpressiveBlue
+val OnPrimaryDark = Color(0xFF042B68)
+val SecondarySky = ExpressiveCyan
+val SurfaceDark = Color(0xFF0D1424)
+val SurfaceVariantDark = Color(0xFF1A2540)
 
 data class SkyPalette(
     val topColor: Color,
     val midColor: Color,
     val bottomColor: Color,
     val cardColor: Color,
+    val cardElevated: Color,
     val cardBorder: Color,
+    val accentColor: Color,
+    val accentContainer: Color,
     val scrimTop: Color,
     val scrimBottom: Color
 )
@@ -91,36 +103,48 @@ fun SkyMood.toPalette(): SkyPalette = when (this) {
         topColor = SkySunnyTop,
         midColor = SkySunnyMid,
         bottomColor = SkySunnyBottom,
-        cardColor = Color(0x3D0B3363),
-        cardBorder = Color(0x3BFFFFFF),
-        scrimTop = Color(0x52092B57),
-        scrimBottom = Color(0x6E0B3363)
+        cardColor = Color(0x470B2E66),
+        cardElevated = Color(0x5E0F3B80),
+        cardBorder = Color(0x40FFFFFF),
+        accentColor = ExpressiveSunAmber,
+        accentContainer = Color(0x55FFD66B),
+        scrimTop = Color(0x4F082759),
+        scrimBottom = Color(0x750A2B61)
     )
     SkyMood.CLOUDY_DAY -> SkyPalette(
         topColor = SkyCloudyTop,
         midColor = SkyCloudyMid,
         bottomColor = SkyCloudyBottom,
-        cardColor = Color(0x551F2D3B),
-        cardBorder = Color(0x36FFFFFF),
-        scrimTop = Color(0x551D2B38),
-        scrimBottom = Color(0x78182633)
+        cardColor = Color(0x5C1D2A44),
+        cardElevated = Color(0x73263656),
+        cardBorder = Color(0x3DFFFFFF),
+        accentColor = ExpressiveCyan,
+        accentContainer = Color(0x457ADDF5),
+        scrimTop = Color(0x4F1B263D),
+        scrimBottom = Color(0x7A182238)
     )
     SkyMood.RAINY -> SkyPalette(
         topColor = SkyRainyTop,
         midColor = SkyRainyMid,
         bottomColor = SkyRainyBottom,
-        cardColor = Color(0x5C0E1E2C),
-        cardBorder = Color(0x30FFFFFF),
-        scrimTop = Color(0x4D0A1622),
-        scrimBottom = Color(0x80091520)
+        cardColor = Color(0x630C1E36),
+        cardElevated = Color(0x7A112A4A),
+        cardBorder = Color(0x389AD9FF),
+        accentColor = IconRainBlue,
+        accentContainer = Color(0x456CD3FF),
+        scrimTop = Color(0x47081527),
+        scrimBottom = Color(0x82071323)
     )
     SkyMood.NIGHT_CLEAR -> SkyPalette(
         topColor = SkyNightTop,
         midColor = SkyNightMid,
         bottomColor = SkyNightBottom,
-        cardColor = Color(0x5C121D3A),
-        cardBorder = Color(0x33FFFFFF),
-        scrimTop = Color(0x3D060A18),
-        scrimBottom = Color(0x70080E22)
+        cardColor = Color(0x66161B42),
+        cardElevated = Color(0x8021275B),
+        cardBorder = Color(0x3DD0BCFF),
+        accentColor = ExpressiveViolet,
+        accentContainer = Color(0x45D0BCFF),
+        scrimTop = Color(0x3807091C),
+        scrimBottom = Color(0x78090C26)
     )
 }
