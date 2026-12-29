@@ -100,6 +100,8 @@ class MainActivity : ComponentActivity() {
                                 uiState = uiState,
                                 onSelectTab = weatherViewModel::setAutoTab,
                                 onSelectCity = weatherViewModel::selectCity,
+                                onOpenCitiesManager = { weatherViewModel.openModal(ActiveModal.CITIES) },
+                                onRemoveCity = weatherViewModel::removeCity,
                                 onRefresh = weatherViewModel::refreshSelectedCity,
                                 onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
                                 onToggleDebug = weatherViewModel::toggleInputDebug,

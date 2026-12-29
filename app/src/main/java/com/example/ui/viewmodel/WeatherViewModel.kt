@@ -478,7 +478,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         AutoNavTab.OVERVIEW -> 4 // 4 KPI tiles (Pluie, Vent, Visibilité, Air/IQA)
         AutoNavTab.HOURLY -> state.selectedSnapshot?.hourly?.size ?: 0
         AutoNavTab.DAILY -> state.selectedSnapshot?.daily?.size ?: 0
-        AutoNavTab.CITIES -> state.preferences.savedCities.size
+        AutoNavTab.CITIES -> state.preferences.savedCities.size + 1 // Villes + bouton "Ajouter une ville"
     }
 
     private fun moveFocusStep(
@@ -543,7 +543,11 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                     }
                     AutoNavTab.CITIES -> {
                         val city = state.preferences.savedCities.getOrNull(f.contentIndex)
-                        if (city != null) selectCity(city)
+                        if (city != null) {
+                            selectCity(city)
+                        } else {
+                            openModal(ActiveModal.CITIES)
+                        }
                     }
                     AutoNavTab.HOURLY, AutoNavTab.DAILY -> {
                         _uiState.update { it.copy(statusMessage = "Sélection validée") }

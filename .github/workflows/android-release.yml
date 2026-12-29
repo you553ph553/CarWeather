@@ -29,12 +29,16 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Extract versionName from app/build.gradle.kts
+      - name: Extract versionName and versionCode from app/build.gradle.kts
         id: version
         run: |
           VERSION=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -oE 'versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n1 | grep -oE '[0-9]+')
           if [ -z "$VERSION" ]; then
             VERSION="1.0"
+          fi
+          if [ -z "$VERSION_CODE" ]; then
+            VERSION_CODE="1"
           fi
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF_NAME}"
@@ -42,21 +46,41 @@ jobs:
             TAG="v${VERSION}"
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "apk_name=meteo-auto-${TAG}.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Ensure debug keystore exists
+      - name: Restore unique permanent OTA keystore and verify SHA-256
+        id: signing
+        env:
+          KEYSTORE_SECRET: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          EXPECTED_REPO_SHA256: "B6:51:8B:FB:CF:AE:83:27:BF:6E:B8:1F:67:39:AD:8C:7A:17:E4:AB:FB:32:74:BC:DB:C6:0E:09:08:20:3D:3A"
         run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v -keystore debug.keystore \
-                -storepass android -alias androiddebugkey -keypass android \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
+          if [ -n "$KEYSTORE_SECRET" ]; then
+            echo "$KEYSTORE_SECRET" | tr -d '\n\r ' | base64 -d > debug.keystore
+            SOURCE="GitHub Secret ANDROID_KEYSTORE_BASE64"
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore
+            SOURCE="debug.keystore.base64"
+          else
+            echo "::error::Aucun keystore permanent trouvé ! Impossible de garantir une mise à jour OTA sans désinstaller."
+            exit 1
           fi
+
+          ACTUAL_SHA256=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey \
+            | grep -i "SHA256:" | head -n1 | sed -E 's/.*SHA256:\s*//' | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+          if [ -z "$ACTUAL_SHA256" ]; then
+            echo "::error::Impossible de lire l'empreinte SHA-256 de debug.keystore."
+            exit 1
+          fi
+          if [ "$SOURCE" = "debug.keystore.base64" ] && [ "$ACTUAL_SHA256" != "$EXPECTED_REPO_SHA256" ]; then
+            echo "::error::Empreinte SHA-256 inattendue ($ACTUAL_SHA256 != $EXPECTED_REPO_SHA256). Build annulé pour protéger les mises à jour OTA."
+            exit 1
+          fi
+
+          echo "sha256=${ACTUAL_SHA256}" >> "$GITHUB_OUTPUT"
+          echo "source=${SOURCE}" >> "$GITHUB_OUTPUT"
+          echo "Signature OTA vérifiée (${SOURCE}) : ${ACTUAL_SHA256}"
 
       - name: Build APK
         run: |
@@ -73,8 +97,11 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: "Météo Auto ${{ steps.version.outputs.tag }}"
           body: |
-            Build Android automatique pour **Météo Auto ${{ steps.version.outputs.tag }}** (compatible mobile & Android Auto).
-            Téléchargez et installez `${{ steps.version.outputs.apk_name }}` sur votre appareil Android.
+            Build Android automatique pour **Météo Auto ${{ steps.version.outputs.tag }}** (`versionCode = ${{ steps.version.outputs.version_code }}`) — compatible mobile & Android Auto.
+            Téléchargez et installez `${{ steps.version.outputs.apk_name }}` directement par-dessus la version précédente (mise à jour OTA sans désinstaller).
+
+            **Signature unique OTA (SHA-256)** :
+            `${{ steps.signing.outputs.sha256 }}`
           files: ${{ steps.version.outputs.apk_name }}
           draft: false
           prerelease: false

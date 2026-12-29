@@ -39,10 +39,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Grain
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationCity
@@ -131,6 +133,8 @@ fun AutoCockpitScreen(
     uiState: WeatherUiState,
     onSelectTab: (AutoNavTab) -> Unit,
     onSelectCity: (SavedCity) -> Unit,
+    onOpenCitiesManager: () -> Unit,
+    onRemoveCity: (String) -> Unit,
     onRefresh: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleDebug: () -> Unit,
@@ -450,14 +454,15 @@ fun AutoCockpitScreen(
                                 AutoNavTab.CITIES -> {
                                     val gridState = rememberLazyGridState()
                                     val cityFocusIdx = if (focus.zone == AutoFocusZone.CONTENT) focus.contentIndex else null
+                                    val addCityFocusIdx = uiState.preferences.savedCities.size
                                     LaunchedEffect(cityFocusIdx) {
-                                        if (cityFocusIdx != null && cityFocusIdx in uiState.preferences.savedCities.indices) {
+                                        if (cityFocusIdx != null && cityFocusIdx in 0..addCityFocusIdx) {
                                             gridState.animateScrollToItem(cityFocusIdx)
                                         }
                                     }
                                     LazyVerticalGrid(
                                         state = gridState,
-                                        columns = GridCells.Adaptive(minSize = 200.dp),
+                                        columns = GridCells.Adaptive(minSize = 232.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp),
                                         contentPadding = PaddingValues(bottom = 16.dp)
@@ -475,6 +480,7 @@ fun AutoCockpitScreen(
                                                     onFocusZoneClick(AutoFocusZone.CONTENT, idx)
                                                     onSelectCity(city)
                                                 },
+                                                contentPadding = PaddingValues(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(114.dp)
@@ -513,17 +519,18 @@ fun AutoCockpitScreen(
                                                             text = citySnap?.condition?.labelFr ?: city.country,
                                                             style = MaterialTheme.typography.bodyMedium,
                                                             color = secondaryInk,
-                                                            maxLines = 1
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
-                                                    if (citySnap != null) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                        ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                    ) {
+                                                        if (citySnap != null) {
                                                             Box(
                                                                 modifier = Modifier
-                                                                    .size(50.dp)
+                                                                    .size(46.dp)
                                                                     .background(
                                                                         color = if (isDark) Color.Transparent else Color(0x283373C4),
                                                                         shape = CircleShape
@@ -532,7 +539,7 @@ fun AutoCockpitScreen(
                                                             ) {
                                                                 PixelWeatherIcon(
                                                                     visualType = citySnap.condition.visualType,
-                                                                    modifier = Modifier.size(44.dp)
+                                                                    modifier = Modifier.size(40.dp)
                                                                 )
                                                             }
                                                             Text(
@@ -540,13 +547,85 @@ fun AutoCockpitScreen(
                                                                     citySnap.currentTempC,
                                                                     uiState.preferences.tempUnit
                                                                 ),
-                                                                style = MaterialTheme.typography.headlineLarge.copy(
+                                                                style = MaterialTheme.typography.headlineMedium.copy(
                                                                     fontFamily = OutfitFontFamily,
                                                                     fontWeight = FontWeight.Bold
                                                                 ),
                                                                 color = primaryInk
                                                             )
                                                         }
+                                                        if (uiState.preferences.savedCities.size > 1) {
+                                                            IconButton(
+                                                                onClick = { onRemoveCity(city.id) },
+                                                                modifier = Modifier
+                                                                    .size(48.dp)
+                                                                    .testTag("auto_delete_city_${city.id}")
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Rounded.DeleteOutline,
+                                                                    contentDescription = "Supprimer ${city.name}",
+                                                                    tint = secondaryInk
+                                                                )
+                                                            }
+                                                        } else {
+                                                            Spacer(Modifier.width(10.dp))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Explicit "Ajouter une ville" card (touch + rotary dial)
+                                        item(key = "add_city_tile") {
+                                            val isAddFocused = cityFocusIdx == addCityFocusIdx
+                                            GlassWeatherCard(
+                                                containerColor = accentBlueContainer.copy(alpha = if (isDark) 0.55f else 0.78f),
+                                                borderColor = accentBlue.copy(alpha = 0.65f),
+                                                shape = ExpressiveShapes.CardStandard,
+                                                focused = isAddFocused,
+                                                onClick = {
+                                                    onFocusZoneClick(AutoFocusZone.CONTENT, addCityFocusIdx)
+                                                    onOpenCitiesManager()
+                                                },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(114.dp)
+                                                    .testTag("auto_add_city_button")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(48.dp)
+                                                            .background(accentBlue.copy(alpha = 0.22f), CircleShape),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Add,
+                                                            contentDescription = null,
+                                                            tint = accentBlue,
+                                                            modifier = Modifier.size(28.dp)
+                                                        )
+                                                    }
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = "Ajouter / Gérer",
+                                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                                fontFamily = OutfitFontFamily,
+                                                                fontWeight = FontWeight.Bold
+                                                            ),
+                                                            color = primaryInk,
+                                                            maxLines = 1
+                                                        )
+                                                        Text(
+                                                            text = "Rechercher ou GPS",
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            color = secondaryInk,
+                                                            maxLines = 1
+                                                        )
                                                     }
                                                 }
                                             }

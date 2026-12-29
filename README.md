@@ -1,4 +1,4 @@
-# Météo Auto (v1.2)
+# Météo Auto (v1.4)
 
 Application météo inspirée de **Google Pixel Weather** & **Material You 2027 (M3 Expressive)** pour mobile et **Android Auto**, compatible avec les **molettes rotatives** (dont **Skoda Octavia Swing 3**), pavés directionnels (`DPAD`), bouton `BACK` et **commandes au volant**.
 
@@ -6,9 +6,9 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
 
 ```text
 .
-├── .github/workflows/android-release.yml   # Build APK + publication GitHub Releases automatique
+├── .github/workflows/android-release.yml   # Build APK signé OTA + publication GitHub Releases automatique
 ├── app/
-│   ├── build.gradle.kts                    # versionCode = 3, versionName = "1.2", Car App Library 1.7.0
+│   ├── build.gradle.kts                    # versionCode = 5, versionName = "1.4", Car App Library 1.7.0
 │   └── src/
 │       ├── main/
 │       │   ├── AndroidManifest.xml         # Permissions, uses-feature non-touch/rotary, CarAppService
@@ -43,7 +43,7 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
 2. **Cockpit Compose projeté (`MainActivity` + `AutoCockpitScreen`)** :
    - Interception directe dans `dispatchKeyEvent` (`KEYCODE_DPAD_*`, `DPAD_CENTER`, `ENTER`, `NAVIGATE_PREVIOUS/NEXT`, `BACK`, `KEYCODE_MEDIA_*`) et `dispatchGenericMotionEvent` (`MotionEvent.ACTION_SCROLL` avec `SOURCE_ROTARY_ENCODER`, `AXIS_SCROLL`, `AXIS_VSCROLL`, `AXIS_HSCROLL`).
    - Machine à états focus 2D : `SIDEBAR` ↔ `CONTENT` ↔ `HEADER` avec **anneau de focus cyan haute visibilité (3 dp)**, zoom subtil et **défilement automatique**.
-   - **Mode Debug** (icône insecte dans l'en-tête du cockpit ou switch dans Unités & Affichage) affichant chaque événement brut reçu (`type`, `source`, `code`, `valeur`, `commande mappée`).
+   - **Mode Debug** (interrupteur discret rangé dans le menu **Villes** sur mobile et dans l'onglet **Villes** d'Android Auto) affichant chaque événement brut reçu (`type`, `source`, `code`, `valeur`, `commande mappée`).
 3. **Commandes au volant (`VehicleMediaSessionManager`)** :
    - `MediaSession` native Android : `onSkipToNext` / `onSkipToPrevious` changent de ville enregistrée, `onPlay` / `onPause` actualisent la météo.
 
@@ -106,3 +106,11 @@ dpi = 160
 - [ ] **Mode Debug** : activer le HUD debug sur le véhicule réel (Swing 3) pour confirmer le `source` et le `code` exacts envoyés par la molette.
 - [ ] **Reconnexion USB / Sans fil** : débrancher/rebrancher le téléphone et vérifier que la ville active, les unités et la `MediaSession` reprennent correctement.
 - [ ] **Limites de conduite** : vérifier qu'aucune liste Car App Library ne dépasse la limite `ConstraintManager` en mouvement et que les actions téléphone sont protégées par `ParkedOnlyOnClickListener`.
+
+## Signature unique OTA (mises à jour sans désinstaller)
+
+Toutes les versions (`v1.4` → `v1.5` → …) conservent le même `applicationId` (`com.aistudio.meteoauto.vkpqzx`), incrémentent `versionCode` de `+1` et sont signées avec le **même certificat permanent** (décodé depuis `debug.keystore.base64` ou, si configuré, le secret GitHub `ANDROID_KEYSTORE_BASE64`).
+
+- **Empreinte SHA-256 vérifiée par CI** : `B6:51:8B:FB:CF:AE:83:27:BF:6E:B8:1F:67:39:AD:8C:7A:17:E4:AB:FB:32:74:BC:DB:C6:0E:09:08:20:3D:3A`
+- Le workflow GitHub Actions refuse de publier un APK si le keystore est absent ou si son empreinte SHA-256 ne correspond pas (plus aucune génération aléatoire de clé).
+- Si un ancien APK installé sur le téléphone provenait d'une clé différente, une seule désinstallation initiale est nécessaire pour adopter définitivement cette signature unique.
