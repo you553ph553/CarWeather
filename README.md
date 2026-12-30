@@ -1,4 +1,4 @@
-# Météo Auto (v1.4)
+# Météo Auto (v1.5)
 
 Application météo inspirée de **Google Pixel Weather** & **Material You 2027 (M3 Expressive)** pour mobile et **Android Auto**, compatible avec les **molettes rotatives** (dont **Skoda Octavia Swing 3**), pavés directionnels (`DPAD`), bouton `BACK` et **commandes au volant**.
 
@@ -8,7 +8,7 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
 .
 ├── .github/workflows/android-release.yml   # Build APK signé OTA + publication GitHub Releases automatique
 ├── app/
-│   ├── build.gradle.kts                    # versionCode = 5, versionName = "1.4", Car App Library 1.7.0
+│   ├── build.gradle.kts                    # versionCode = 6, versionName = "1.5", Car App Library 1.7.0
 │   └── src/
 │       ├── main/
 │       │   ├── AndroidManifest.xml         # Permissions, uses-feature non-touch/rotary, CarAppService
@@ -26,8 +26,8 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
 │       │       └── ui/
 │       │           ├── theme/                      # Material You 2027 (Outfit + DM Sans + Figtree, ExpressiveShapes)
 │       │           ├── components/                 # Icônes animées, fonds météo, cartes glass avec anneau de focus
-│       │           ├── screens/                    # PixelWeatherMobileScreen, AutoCockpitScreen (+Debug HUD), Cities & Settings
-│       │           └── viewmodel/                  # WeatherViewModel (machine à états focus 2D + auto-scroll)
+│       │           ├── screens/                    # PixelWeatherMobileScreen unifié portrait/paysage (+Debug HUD), Cities & Settings
+│       │           └── viewmodel/                  # WeatherViewModel (navigation rotative + auto-scroll)
 │       └── test/java/com/example/
 │           └── VehicleInputControllerTest.kt       # Tests unitaires de normalisation des entrées
 └── README.md
@@ -40,10 +40,11 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
    - L'hôte Android Auto gère nativement le focus rotatif (Skoda Swing 3, MMI, iDrive) sur `ActionStrip` et les `Row`.
    - Respect de `ConstraintManager.CONTENT_LIMIT_TYPE_LIST` (sécurité en conduite) et utilisation de `ParkedOnlyOnClickListener` pour ouvrir l'app téléphone.
    - `OnBackPressedCallback` explicite sur chaque écran.
-2. **Cockpit Compose projeté (`MainActivity` + `AutoCockpitScreen`)** :
+2. **Interface unifiée téléphone & paysage Android Auto (`MainActivity` + `PixelWeatherMobileScreen`)** :
+   - Affichage **100 % identique** à l'application téléphone sur Android Auto, adapté automatiquement en **paysage 2 colonnes** (héros + conseil route à gauche ; prévisions horaires, 10 jours et toutes les cartes météo Bento à droite).
    - Interception directe dans `dispatchKeyEvent` (`KEYCODE_DPAD_*`, `DPAD_CENTER`, `ENTER`, `NAVIGATE_PREVIOUS/NEXT`, `BACK`, `KEYCODE_MEDIA_*`) et `dispatchGenericMotionEvent` (`MotionEvent.ACTION_SCROLL` avec `SOURCE_ROTARY_ENCODER`, `AXIS_SCROLL`, `AXIS_VSCROLL`, `AXIS_HSCROLL`).
-   - Machine à états focus 2D : `SIDEBAR` ↔ `CONTENT` ↔ `HEADER` avec **anneau de focus cyan haute visibilité (3 dp)**, zoom subtil et **défilement automatique**.
-   - **Mode Debug** (interrupteur discret rangé dans le menu **Villes** sur mobile et dans l'onglet **Villes** d'Android Auto) affichant chaque événement brut reçu (`type`, `source`, `code`, `valeur`, `commande mappée`).
+   - Navigation fluide entre la barre supérieure (`Villes`, `Thème`, `Actualiser`, `Paramètres`) et les sections météo avec **anneau de focus cyan haute visibilité (3 dp)** et **défilement automatique**.
+   - **Mode Debug** (interrupteur discret rangé dans le menu **Villes**) affichant chaque événement brut reçu (`type`, `source`, `code`, `valeur`, `commande mappée`).
 3. **Commandes au volant (`VehicleMediaSessionManager`)** :
    - `MediaSession` native Android : `onSkipToNext` / `onSkipToPrevious` changent de ville enregistrée, `onPlay` / `onPause` actualisent la météo.
 
@@ -109,8 +110,14 @@ dpi = 160
 
 ## Signature unique OTA (mises à jour sans désinstaller)
 
-Toutes les versions (`v1.4` → `v1.5` → …) conservent le même `applicationId` (`com.aistudio.meteoauto.vkpqzx`), incrémentent `versionCode` de `+1` et sont signées avec le **même certificat permanent** (décodé depuis `debug.keystore.base64` ou, si configuré, le secret GitHub `ANDROID_KEYSTORE_BASE64`).
+Toutes les versions (`v1.4` → `v1.5` → …) conservent le même `applicationId` (`com.aistudio.meteoauto.vkpqzx`), incrémentent `versionCode` de `+1` et suivent cet ordre de priorité pour garantir une signature cohérente :
 
-- **Empreinte SHA-256 vérifiée par CI** : `B6:51:8B:FB:CF:AE:83:27:BF:6E:B8:1F:67:39:AD:8C:7A:17:E4:AB:FB:32:74:BC:DB:C6:0E:09:08:20:3D:3A`
-- Le workflow GitHub Actions refuse de publier un APK si le keystore est absent ou si son empreinte SHA-256 ne correspond pas (plus aucune génération aléatoire de clé).
-- Si un ancien APK installé sur le téléphone provenait d'une clé différente, une seule désinstallation initiale est nécessaire pour adopter définitivement cette signature unique.
+1. **Secret GitHub `ANDROID_KEYSTORE_BASE64`** (recommandé — 100 % permanent, jamais supprimé lors des exports).
+2. **Fichier `debug.keystore.base64`** à la racine du dépôt (empreinte SHA-256 vérifiée : `B6:51:8B:FB:CF:AE:83:27:BF:6E:B8:1F:67:39:AD:8C:7A:17:E4:AB:FB:32:74:BC:DB:C6:0E:09:08:20:3D:3A`).
+3. **Cache GitHub Actions (`meteo-auto-ota-keystore-v1`)** : si les deux premiers sont absents, la clé est automatiquement générée une fois puis réutilisée entre les builds (avec un avertissement dans le résumé du workflow pour la figer définitivement dans le secret).
+
+### Figer la signature définitivement sur GitHub (1 seule fois)
+1. Encodez votre `debug.keystore` en base64 (`base64 -w0 debug.keystore`).
+2. Sur GitHub : **Settings → Secrets and variables → Actions → New repository secret**.
+3. Créez le secret **`ANDROID_KEYSTORE_BASE64`** avec cette chaîne base64.
+4. Si un ancien APK sur le téléphone utilisait une clé différente, une seule désinstallation initiale est nécessaire ; toutes les mises à jour suivantes s'installeront directement par-dessus.

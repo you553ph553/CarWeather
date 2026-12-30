@@ -50,21 +50,38 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "apk_name=meteo-auto-${TAG}.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Restore unique permanent OTA keystore and verify SHA-256
+      - name: Restore cached OTA keystore (fallback if secret/file missing)
+        uses: actions/cache/restore@v4
+        with:
+          path: debug.keystore
+          key: meteo-auto-ota-keystore-v1
+
+      - name: Prepare unique OTA keystore and verify SHA-256
         id: signing
         env:
           KEYSTORE_SECRET: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           EXPECTED_REPO_SHA256: "B6:51:8B:FB:CF:AE:83:27:BF:6E:B8:1F:67:39:AD:8C:7A:17:E4:AB:FB:32:74:BC:DB:C6:0E:09:08:20:3D:3A"
         run: |
+          IS_PERMANENT="true"
+          SAVE_CACHE="false"
+
           if [ -n "$KEYSTORE_SECRET" ]; then
             echo "$KEYSTORE_SECRET" | tr -d '\n\r ' | base64 -d > debug.keystore
             SOURCE="GitHub Secret ANDROID_KEYSTORE_BASE64"
           elif [ -f debug.keystore.base64 ]; then
             tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore
             SOURCE="debug.keystore.base64"
+          elif [ -f debug.keystore ]; then
+            SOURCE="Cache GitHub Actions (persistant entre builds)"
+            IS_PERMANENT="false"
           else
-            echo "::error::Aucun keystore permanent trouvé ! Impossible de garantir une mise à jour OTA sans désinstaller."
-            exit 1
+            keytool -genkeypair -v -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Meteo Auto OTA,O=MeteoAuto,C=FR"
+            SOURCE="Clé générée et mise en cache GitHub Actions"
+            IS_PERMANENT="false"
+            SAVE_CACHE="true"
           fi
 
           ACTUAL_SHA256=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey \
@@ -80,7 +97,29 @@ jobs:
 
           echo "sha256=${ACTUAL_SHA256}" >> "$GITHUB_OUTPUT"
           echo "source=${SOURCE}" >> "$GITHUB_OUTPUT"
+          echo "is_permanent=${IS_PERMANENT}" >> "$GITHUB_OUTPUT"
+          echo "save_cache=${SAVE_CACHE}" >> "$GITHUB_OUTPUT"
           echo "Signature OTA vérifiée (${SOURCE}) : ${ACTUAL_SHA256}"
+
+          if [ "$IS_PERMANENT" = "false" ]; then
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 et debug.keystore.base64 absents : clé conservée via le cache GitHub Actions. Ajoutez le secret ANDROID_KEYSTORE_BASE64 pour une signature permanente à vie."
+            {
+              echo "### Action recommandée pour verrouiller la signature OTA à vie"
+              echo "Ni \`ANDROID_KEYSTORE_BASE64\` ni \`debug.keystore.base64\` ne sont présents dans ce dépôt GitHub."
+              echo "La clé est automatiquement sauvegardée dans le cache GitHub Actions (\`meteo-auto-ota-keystore-v1\`)."
+              echo "Pour la rendre **100 % permanente** (même après expiration du cache) :"
+              echo "1. Sur votre ordinateur, encodez votre \`debug.keystore\` en base64 (ex. \`base64 -w0 debug.keystore\`)."
+              echo "2. Dans GitHub : **Settings → Secrets and variables → Actions → New repository secret**."
+              echo "3. Créez le secret \`ANDROID_KEYSTORE_BASE64\` avec cette valeur."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save generated OTA keystore to cache
+        if: steps.signing.outputs.save_cache == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: debug.keystore
+          key: meteo-auto-ota-keystore-v1
 
       - name: Build APK
         run: |
@@ -100,8 +139,8 @@ jobs:
             Build Android automatique pour **Météo Auto ${{ steps.version.outputs.tag }}** (`versionCode = ${{ steps.version.outputs.version_code }}`) — compatible mobile & Android Auto.
             Téléchargez et installez `${{ steps.version.outputs.apk_name }}` directement par-dessus la version précédente (mise à jour OTA sans désinstaller).
 
-            **Signature unique OTA (SHA-256)** :
-            `${{ steps.signing.outputs.sha256 }}`
+            **Source de signature** : ${{ steps.signing.outputs.source }}
+            **Empreinte SHA-256** : `${{ steps.signing.outputs.sha256 }}`
           files: ${{ steps.version.outputs.apk_name }}
           draft: false
           prerelease: false

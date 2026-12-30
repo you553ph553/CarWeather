@@ -2,17 +2,23 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,8 +29,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
@@ -33,6 +42,7 @@ import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,23 +54,31 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.data.model.SkyMood
+import com.example.data.model.WeatherSnapshot
 import com.example.data.repository.WeatherFormatters
+import com.example.input.InputDebugEvent
 import com.example.ui.components.AmbientWeatherLayer
 import com.example.ui.components.BentoMetricsGrid
 import com.example.ui.components.DailyForecastCard
@@ -70,14 +88,19 @@ import com.example.ui.components.PixelWeatherIcon
 import com.example.ui.theme.AutoAccentBlue
 import com.example.ui.theme.DmSansFontFamily
 import com.example.ui.theme.ExpressiveBlueLight
+import com.example.ui.theme.ExpressiveCyan
 import com.example.ui.theme.ExpressiveShapes
 import com.example.ui.theme.ExpressiveSunAmber
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.OnSkyPrimary
+import com.example.ui.theme.OnSkySecondary
+import com.example.ui.theme.OnSkyTertiary
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.ScallopedCookieShape
+import com.example.ui.theme.SkyPalette
 import com.example.ui.theme.toPalette
 import com.example.ui.viewmodel.ActiveModal
+import com.example.ui.viewmodel.AutoFocusZone
 import com.example.ui.viewmodel.WeatherUiState
 import kotlinx.coroutines.delay
 
@@ -88,7 +111,11 @@ fun PixelWeatherMobileScreen(
     onRefresh: () -> Unit,
     onToggleTheme: () -> Unit,
     onEnterAutoMode: () -> Unit,
-    onStatusConsumed: () -> Unit
+    onStatusConsumed: () -> Unit,
+    isLandscapeForced: Boolean = false,
+    showModeToggleButton: Boolean = true,
+    isInputFocusActive: Boolean = false,
+    onFocusClick: (AutoFocusZone, Int) -> Unit = { _, _ -> }
 ) {
     val isDark = LocalIsDarkTheme.current
     val snapshot = uiState.selectedSnapshot
@@ -98,6 +125,19 @@ fun PixelWeatherMobileScreen(
     val secondaryInk = palette.textSecondary
     val pillBg = if (isDark) Color(0x3DFFFFFF) else Color(0xB8FFFFFF)
     val pillBorder = if (isDark) Color(0x47FFFFFF) else Color(0x33122A4A)
+    val focusAccent = if (isDark) ExpressiveCyan else Color(0xFF007DA6)
+    val activeFocus = uiState.autoFocus
+
+    val headerFocused: (Int) -> Boolean = { idx ->
+        isInputFocusActive &&
+            (activeFocus.zone == AutoFocusZone.HEADER || activeFocus.zone == AutoFocusZone.SIDEBAR) &&
+            activeFocus.headerIndex == idx
+    }
+    val contentFocused: (Int) -> Boolean = { idx ->
+        isInputFocusActive &&
+            activeFocus.zone == AutoFocusZone.CONTENT &&
+            activeFocus.contentIndex == idx
+    }
 
     LaunchedEffect(uiState.statusMessage) {
         if (uiState.statusMessage != null) {
@@ -155,7 +195,9 @@ fun PixelWeatherMobileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .displayCutoutPadding()
         ) {
+            // Unified top bar — identical on phone and Android Auto landscape
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -167,13 +209,18 @@ fun PixelWeatherMobileScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Surface(
+                    FocusableHeaderSurface(
                         shape = CircleShape,
-                        color = pillBg,
-                        border = BorderStroke(1.dp, pillBorder)
+                        containerColor = pillBg,
+                        defaultBorderColor = pillBorder,
+                        focused = headerFocused(0),
+                        focusAccent = focusAccent
                     ) {
                         IconButton(
-                            onClick = { onOpenModal(ActiveModal.CITIES) },
+                            onClick = {
+                                onFocusClick(AutoFocusZone.HEADER, 0)
+                                onOpenModal(ActiveModal.CITIES)
+                            },
                             modifier = Modifier.testTag("open_cities_button")
                         ) {
                             Icon(
@@ -183,43 +230,50 @@ fun PixelWeatherMobileScreen(
                             )
                         }
                     }
-                    Surface(
-                        modifier = Modifier
-                            .clip(ExpressiveShapes.Pill)
-                            .clickable(onClick = onEnterAutoMode)
-                            .testTag("enter_auto_mode_button"),
-                        shape = ExpressiveShapes.Pill,
-                        color = palette.accentContainer,
-                        border = BorderStroke(1.dp, palette.accentColor.copy(alpha = 0.55f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    if (showModeToggleButton) {
+                        Surface(
+                            modifier = Modifier
+                                .clip(ExpressiveShapes.Pill)
+                                .clickable(onClick = onEnterAutoMode)
+                                .testTag("enter_auto_mode_button"),
+                            shape = ExpressiveShapes.Pill,
+                            color = palette.accentContainer,
+                            border = BorderStroke(1.dp, palette.accentColor.copy(alpha = 0.55f))
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DirectionsCar,
-                                contentDescription = null,
-                                tint = primaryInk,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Mode Auto",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = DmSansFontFamily),
-                                color = primaryInk
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isLandscapeForced) Icons.Rounded.Smartphone else Icons.Rounded.DirectionsCar,
+                                    contentDescription = null,
+                                    tint = primaryInk,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (isLandscapeForced) "Portrait" else "Paysage",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = DmSansFontFamily),
+                                    color = primaryInk
+                                )
+                            }
                         }
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Surface(
+                    FocusableHeaderSurface(
                         shape = ExpressiveShapes.ClusterLeft,
-                        color = pillBg,
-                        border = BorderStroke(1.dp, pillBorder)
+                        containerColor = pillBg,
+                        defaultBorderColor = pillBorder,
+                        focused = headerFocused(1),
+                        focusAccent = focusAccent
                     ) {
                         IconButton(
-                            onClick = onToggleTheme,
+                            onClick = {
+                                onFocusClick(AutoFocusZone.HEADER, 1)
+                                onToggleTheme()
+                            },
                             modifier = Modifier.testTag("mobile_theme_toggle_button")
                         ) {
                             Icon(
@@ -229,13 +283,18 @@ fun PixelWeatherMobileScreen(
                             )
                         }
                     }
-                    Surface(
+                    FocusableHeaderSurface(
                         shape = RoundedCornerShape(10.dp),
-                        color = pillBg,
-                        border = BorderStroke(1.dp, pillBorder)
+                        containerColor = pillBg,
+                        defaultBorderColor = pillBorder,
+                        focused = headerFocused(2),
+                        focusAccent = focusAccent
                     ) {
                         IconButton(
-                            onClick = onRefresh,
+                            onClick = {
+                                onFocusClick(AutoFocusZone.HEADER, 2)
+                                onRefresh()
+                            },
                             modifier = Modifier.testTag("refresh_weather_button")
                         ) {
                             if (uiState.isRefreshing) {
@@ -253,13 +312,18 @@ fun PixelWeatherMobileScreen(
                             }
                         }
                     }
-                    Surface(
+                    FocusableHeaderSurface(
                         shape = ExpressiveShapes.ClusterRight,
-                        color = pillBg,
-                        border = BorderStroke(1.dp, pillBorder)
+                        containerColor = pillBg,
+                        defaultBorderColor = pillBorder,
+                        focused = headerFocused(3),
+                        focusAccent = focusAccent
                     ) {
                         IconButton(
-                            onClick = { onOpenModal(ActiveModal.SETTINGS) },
+                            onClick = {
+                                onFocusClick(AutoFocusZone.HEADER, 3)
+                                onOpenModal(ActiveModal.SETTINGS)
+                            },
                             modifier = Modifier.testTag("open_settings_button")
                         ) {
                             Icon(
@@ -322,210 +386,237 @@ fun PixelWeatherMobileScreen(
                     }
                 }
                 else -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .widthIn(max = 600.dp)
-                            .align(Alignment.CenterHorizontally),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        item {
-                            Column(
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val isLandscape = isLandscapeForced || maxWidth >= 600.dp
+                        val isCompactHeight = isLandscape && maxHeight < 480.dp
+
+                        if (isLandscape) {
+                            // Exact same Pixel Weather phone UI adapted to 2-column landscape for Android Auto
+                            val rightListState = rememberLazyListState()
+                            LaunchedEffect(activeFocus.zone, activeFocus.contentIndex, isInputFocusActive) {
+                                if (isInputFocusActive && activeFocus.zone == AutoFocusZone.CONTENT && activeFocus.contentIndex >= 1) {
+                                    rightListState.animateScrollToItem((activeFocus.contentIndex - 1).coerceIn(0, 2))
+                                }
+                            }
+
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 6.dp, bottom = 6.dp)
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                Surface(
+                                // Left column: Hero weather summary + Driving advisory
+                                Column(
                                     modifier = Modifier
-                                        .clip(ExpressiveShapes.Pill)
-                                        .clickable { onOpenModal(ActiveModal.CITIES) },
-                                    shape = ExpressiveShapes.Pill,
-                                    color = if (isDark) Color(0x2EFFFFFF) else Color(0xA6FFFFFF),
-                                    border = BorderStroke(1.dp, if (isDark) Color(0x38FFFFFF) else Color(0x33122A4A))
+                                        .weight(0.44f)
+                                        .fillMaxHeight()
+                                        .verticalScroll(rememberScrollState())
+                                        .navigationBarsPadding()
+                                        .padding(bottom = 18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    FocusableSectionContainer(
+                                        focused = contentFocused(0),
+                                        focusAccent = focusAccent,
+                                        shape = ExpressiveShapes.CardOuter
                                     ) {
-                                        Icon(
-                                            imageVector = if (snapshot.city.isCurrentLocation) Icons.Rounded.MyLocation else Icons.Rounded.LocationOn,
-                                            contentDescription = null,
-                                            tint = palette.accentColor,
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                        Column(
+                                            modifier = Modifier.padding(if (contentFocused(0)) 8.dp else 0.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            PixelWeatherHeroSection(
+                                                snapshot = snapshot,
+                                                uiState = uiState,
+                                                palette = palette,
+                                                isDark = isDark,
+                                                tempFontSize = if (isCompactHeight) 104.sp else 118.sp,
+                                                tempLineHeight = if (isCompactHeight) 96.sp else 108.sp,
+                                                haloSize = if (isCompactHeight) 122.dp else 138.dp,
+                                                iconSize = if (isCompactHeight) 92.dp else 104.dp,
+                                                onOpenCities = {
+                                                    onFocusClick(AutoFocusZone.CONTENT, 0)
+                                                    onOpenModal(ActiveModal.CITIES)
+                                                }
+                                            )
+                                            DrivingAdvisoryBanner(
+                                                advisory = snapshot.drivingAdvisory,
+                                                containerColor = palette.cardColor,
+                                                borderColor = palette.cardBorder
+                                            )
+                                        }
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 2.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
-                                            text = snapshot.city.name,
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontFamily = OutfitFontFamily,
-                                                fontWeight = FontWeight.SemiBold
-                                            ),
-                                            color = primaryInk,
+                                            text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo (${WeatherFormatters.formatTimeOnly(snapshot.localTimeIso)})",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = secondaryInk.copy(alpha = 0.85f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
 
-                                Spacer(Modifier.height(10.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                // Right column: Hourly forecast + 10-day forecast + Full Bento metrics grid
+                                LazyColumn(
+                                    state = rightListState,
+                                    modifier = Modifier
+                                        .weight(0.56f)
+                                        .fillMaxHeight(),
+                                    contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        // +20% larger hero temperature (108sp -> 130sp)
-                                        Text(
-                                            text = WeatherFormatters.formatTemp(
-                                                snapshot.currentTempC,
-                                                uiState.preferences.tempUnit
-                                            ),
-                                            style = MaterialTheme.typography.displayLarge.copy(
-                                                fontFamily = OutfitFontFamily,
-                                                fontWeight = FontWeight.Medium,
-                                                fontSize = 130.sp,
-                                                lineHeight = 118.sp,
-                                                letterSpacing = (-5.5).sp
-                                            ),
-                                            color = primaryInk
-                                        )
-                                        Text(
-                                            text = snapshot.condition.labelFr,
-                                            style = MaterialTheme.typography.headlineMedium.copy(
-                                                fontFamily = OutfitFontFamily,
-                                                fontWeight = FontWeight.SemiBold
-                                            ),
-                                            color = primaryInk
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Surface(
-                                                shape = ExpressiveShapes.ClusterLeft,
-                                                color = if (isDark) Color(0x38FFFFFF) else Color(0xB3FFFFFF)
-                                            ) {
-                                                Text(
-                                                    text = "Ressenti ${WeatherFormatters.formatTemp(snapshot.feelsLikeC, uiState.preferences.tempUnit)}",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = primaryInk,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                )
-                                            }
-                                            Surface(
-                                                shape = ExpressiveShapes.ClusterRight,
-                                                color = if (isDark) Color(0x28FFFFFF) else Color(0x99FFFFFF)
-                                            ) {
-                                                Text(
-                                                    text = "Max ${WeatherFormatters.formatTemp(snapshot.tempMaxTodayC, uiState.preferences.tempUnit)} • Min ${WeatherFormatters.formatTemp(snapshot.tempMinTodayC, uiState.preferences.tempUnit)}",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = secondaryInk,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                )
-                                            }
+                                    item {
+                                        FocusableSectionContainer(
+                                            focused = contentFocused(1),
+                                            focusAccent = focusAccent,
+                                            shape = ExpressiveShapes.ClusterTop,
+                                            modifier = Modifier.clickable { onFocusClick(AutoFocusZone.CONTENT, 1) }
+                                        ) {
+                                            HourlyForecastCard(
+                                                hourly = snapshot.hourly,
+                                                tempUnit = uiState.preferences.tempUnit,
+                                                containerColor = palette.cardColor,
+                                                borderColor = palette.cardBorder
+                                            )
                                         }
                                     }
 
-                                    // +20% larger hero weather icon & scalloped halo (124dp -> 148dp, icon 92dp -> 110dp)
+                                    item {
+                                        FocusableSectionContainer(
+                                            focused = contentFocused(2),
+                                            focusAccent = focusAccent,
+                                            shape = ExpressiveShapes.ClusterBottom,
+                                            modifier = Modifier.clickable { onFocusClick(AutoFocusZone.CONTENT, 2) }
+                                        ) {
+                                            DailyForecastCard(
+                                                daily = snapshot.daily,
+                                                currentTempC = snapshot.currentTempC,
+                                                tempUnit = uiState.preferences.tempUnit,
+                                                containerColor = palette.cardColor,
+                                                borderColor = palette.cardBorder
+                                            )
+                                        }
+                                    }
+
+                                    item {
+                                        FocusableSectionContainer(
+                                            focused = contentFocused(3),
+                                            focusAccent = focusAccent,
+                                            shape = ExpressiveShapes.CardStandard,
+                                            modifier = Modifier.clickable { onFocusClick(AutoFocusZone.CONTENT, 3) }
+                                        ) {
+                                            BentoMetricsGrid(
+                                                snapshot = snapshot,
+                                                windUnit = uiState.preferences.windUnit,
+                                                containerColor = palette.cardColor,
+                                                borderColor = palette.cardBorder
+                                            )
+                                        }
+                                    }
+
+                                    item {
+                                        Spacer(Modifier.navigationBarsPadding())
+                                    }
+                                }
+                            }
+                        } else {
+                            // Portrait phone single-column layout
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .widthIn(max = 600.dp)
+                                    .align(Alignment.TopCenter),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                item {
+                                    PixelWeatherHeroSection(
+                                        snapshot = snapshot,
+                                        uiState = uiState,
+                                        palette = palette,
+                                        isDark = isDark,
+                                        tempFontSize = 130.sp,
+                                        tempLineHeight = 118.sp,
+                                        haloSize = 148.dp,
+                                        iconSize = 110.dp,
+                                        onOpenCities = { onOpenModal(ActiveModal.CITIES) }
+                                    )
+                                }
+
+                                item {
+                                    DrivingAdvisoryBanner(
+                                        advisory = snapshot.drivingAdvisory,
+                                        containerColor = palette.cardColor,
+                                        borderColor = palette.cardBorder
+                                    )
+                                }
+
+                                item {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        HourlyForecastCard(
+                                            hourly = snapshot.hourly,
+                                            tempUnit = uiState.preferences.tempUnit,
+                                            containerColor = palette.cardColor,
+                                            borderColor = palette.cardBorder
+                                        )
+                                        DailyForecastCard(
+                                            daily = snapshot.daily,
+                                            currentTempC = snapshot.currentTempC,
+                                            tempUnit = uiState.preferences.tempUnit,
+                                            containerColor = palette.cardColor,
+                                            borderColor = palette.cardBorder
+                                        )
+                                    }
+                                }
+
+                                item {
+                                    BentoMetricsGrid(
+                                        snapshot = snapshot,
+                                        windUnit = uiState.preferences.windUnit,
+                                        containerColor = palette.cardColor,
+                                        borderColor = palette.cardBorder
+                                    )
+                                }
+
+                                item {
                                     Box(
                                         modifier = Modifier
-                                            .size(148.dp)
-                                            .background(
-                                                brush = Brush.radialGradient(
-                                                    if (isDark) listOf(Color(0x40FFFFFF), Color(0x18FFFFFF))
-                                                    else listOf(Color(0x453373C4), Color(0x203373C4))
-                                                ),
-                                                shape = ScallopedCookieShape(lobes = 10, innerRadiusRatio = 0.88f)
-                                            ),
+                                            .fillMaxWidth()
+                                            .navigationBarsPadding()
+                                            .padding(top = 8.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        PixelWeatherIcon(
-                                            visualType = snapshot.condition.visualType,
-                                            contentDescriptionText = "Icône météo actuelle",
-                                            animated = true,
-                                            modifier = Modifier.size(110.dp)
+                                        Text(
+                                            text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo (${WeatherFormatters.formatTimeOnly(snapshot.localTimeIso)})",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = secondaryInk.copy(alpha = 0.85f)
                                         )
                                     }
                                 }
-
-                                Spacer(Modifier.height(12.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    uiState.preferences.savedCities.forEach { city ->
-                                        val isCurrent = city.id == uiState.preferences.selectedCityId
-                                        Box(
-                                            modifier = Modifier
-                                                .padding(horizontal = 3.dp)
-                                                .height(7.dp)
-                                                .width(if (isCurrent) 24.dp else 7.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (isCurrent) palette.accentColor
-                                                    else (if (isDark) Color.White.copy(alpha = 0.35f) else Color(0xFF0E1D33).copy(alpha = 0.28f))
-                                                )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        item {
-                            DrivingAdvisoryBanner(
-                                advisory = snapshot.drivingAdvisory,
-                                containerColor = palette.cardColor,
-                                borderColor = palette.cardBorder
-                            )
-                        }
-
-                        item {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                HourlyForecastCard(
-                                    hourly = snapshot.hourly,
-                                    tempUnit = uiState.preferences.tempUnit,
-                                    containerColor = palette.cardColor,
-                                    borderColor = palette.cardBorder
-                                )
-                                DailyForecastCard(
-                                    daily = snapshot.daily,
-                                    currentTempC = snapshot.currentTempC,
-                                    tempUnit = uiState.preferences.tempUnit,
-                                    containerColor = palette.cardColor,
-                                    borderColor = palette.cardBorder
-                                )
-                            }
-                        }
-
-                        item {
-                            BentoMetricsGrid(
-                                snapshot = snapshot,
-                                windUnit = uiState.preferences.windUnit,
-                                containerColor = palette.cardColor,
-                                borderColor = palette.cardBorder
-                            )
-                        }
-
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .navigationBarsPadding()
-                                    .padding(top = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo (${WeatherFormatters.formatTimeOnly(snapshot.localTimeIso)})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = secondaryInk.copy(alpha = 0.85f)
-                                )
                             }
                         }
                     }
                 }
             }
+        }
+
+        // Discreet rotary / D-pad / steering-wheel input debug overlay (toggled from Villes menu)
+        AnimatedVisibility(
+            visible = uiState.isInputDebugEnabled,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 16.dp, bottom = 16.dp)
+        ) {
+            InputDebugOverlayCard(events = uiState.inputDebugLogs)
         }
 
         AnimatedVisibility(
@@ -548,6 +639,258 @@ fun PixelWeatherMobileScreen(
                     color = OnSkyPrimary,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PixelWeatherHeroSection(
+    snapshot: WeatherSnapshot,
+    uiState: WeatherUiState,
+    palette: SkyPalette,
+    isDark: Boolean,
+    tempFontSize: TextUnit,
+    tempLineHeight: TextUnit,
+    haloSize: Dp,
+    iconSize: Dp,
+    onOpenCities: () -> Unit
+) {
+    val primaryInk = palette.textPrimary
+    val secondaryInk = palette.textSecondary
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 6.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .clip(ExpressiveShapes.Pill)
+                .clickable(onClick = onOpenCities),
+            shape = ExpressiveShapes.Pill,
+            color = if (isDark) Color(0x2EFFFFFF) else Color(0xA6FFFFFF),
+            border = BorderStroke(1.dp, if (isDark) Color(0x38FFFFFF) else Color(0x33122A4A))
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Icon(
+                    imageVector = if (snapshot.city.isCurrentLocation) Icons.Rounded.MyLocation else Icons.Rounded.LocationOn,
+                    contentDescription = null,
+                    tint = palette.accentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = snapshot.city.name,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = primaryInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = WeatherFormatters.formatTemp(
+                        snapshot.currentTempC,
+                        uiState.preferences.tempUnit
+                    ),
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = tempFontSize,
+                        lineHeight = tempLineHeight,
+                        letterSpacing = (-5.0).sp
+                    ),
+                    color = primaryInk,
+                    maxLines = 1
+                )
+                Text(
+                    text = snapshot.condition.labelFr,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = primaryInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Surface(
+                        shape = ExpressiveShapes.ClusterLeft,
+                        color = if (isDark) Color(0x38FFFFFF) else Color(0xB3FFFFFF)
+                    ) {
+                        Text(
+                            text = "Ressenti ${WeatherFormatters.formatTemp(snapshot.feelsLikeC, uiState.preferences.tempUnit)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = primaryInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    Surface(
+                        shape = ExpressiveShapes.ClusterRight,
+                        color = if (isDark) Color(0x28FFFFFF) else Color(0x99FFFFFF)
+                    ) {
+                        Text(
+                            text = "Max ${WeatherFormatters.formatTemp(snapshot.tempMaxTodayC, uiState.preferences.tempUnit)} • Min ${WeatherFormatters.formatTemp(snapshot.tempMinTodayC, uiState.preferences.tempUnit)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = secondaryInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.width(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(haloSize)
+                    .background(
+                        brush = Brush.radialGradient(
+                            if (isDark) listOf(Color(0x40FFFFFF), Color(0x18FFFFFF))
+                            else listOf(Color(0x453373C4), Color(0x203373C4))
+                        ),
+                        shape = ScallopedCookieShape(lobes = 10, innerRadiusRatio = 0.88f)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                PixelWeatherIcon(
+                    visualType = snapshot.condition.visualType,
+                    contentDescriptionText = "Icône météo actuelle",
+                    animated = true,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            uiState.preferences.savedCities.forEach { city ->
+                val isCurrent = city.id == uiState.preferences.selectedCityId
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 3.dp)
+                        .height(7.dp)
+                        .width(if (isCurrent) 24.dp else 7.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isCurrent) palette.accentColor
+                            else (if (isDark) Color.White.copy(alpha = 0.35f) else Color(0xFF0E1D33).copy(alpha = 0.28f))
+                        )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusableHeaderSurface(
+    shape: Shape,
+    containerColor: Color,
+    defaultBorderColor: Color,
+    focused: Boolean,
+    focusAccent: Color,
+    content: @Composable () -> Unit
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "header_focus_scale"
+    )
+    Surface(
+        modifier = Modifier.scale(scale),
+        shape = shape,
+        color = containerColor,
+        border = if (focused) BorderStroke(3.dp, focusAccent) else BorderStroke(1.dp, defaultBorderColor),
+        content = content
+    )
+}
+
+@Composable
+private fun FocusableSectionContainer(
+    focused: Boolean,
+    focusAccent: Color,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .let { if (focused) it.border(3.dp, focusAccent, shape) else it }
+            .clip(shape)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun InputDebugOverlayCard(events: List<InputDebugEvent>) {
+    Surface(
+        modifier = Modifier
+            .widthIn(max = 340.dp)
+            .testTag("input_debug_hud"),
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xEB070C18),
+        border = BorderStroke(1.5.dp, ExpressiveCyan.copy(alpha = 0.65f))
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = "DEBUG ENTRÉES VÉHICULE (${events.size})",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = ExpressiveCyan
+            )
+            if (events.isEmpty()) {
+                Text(
+                    text = "Tournez la molette, appuyez DPAD / OK / BACK ou boutons volant…",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = OnSkySecondary
+                )
+            } else {
+                events.take(6).forEach { ev ->
+                    Text(
+                        text = "${ev.timeText.takeLast(8)} ${ev.eventType} [${ev.source}] ${ev.code}=${ev.value} → ${ev.mappedCommand}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            lineHeight = 13.sp
+                        ),
+                        color = if (ev.mappedCommand == "IGNORED") OnSkyTertiary else OnSkyPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

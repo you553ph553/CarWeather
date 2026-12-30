@@ -36,10 +36,9 @@ enum class AutoNavTab {
 }
 
 /**
- * 2D rotary / D-pad focus zones inside the Android Auto cockpit.
- * - SIDEBAR: left navigation rail (Météo / Heures / 10 j. / Villes / Mobile)
- * - HEADER: top controls (Thème clair/sombre / Actualiser)
- * - CONTENT: active screen cards, horizontal hourly strip, 10-day rows, or city tiles
+ * 2D rotary / D-pad focus zones inside the unified Pixel Weather landscape / Android Auto UI.
+ * - HEADER: top controls (Villes / Thème / Actualiser / Paramètres)
+ * - CONTENT: hero + advisory (0), hourly forecast (1), 10-day forecast (2), bento metrics (3)
  */
 enum class AutoFocusZone {
     SIDEBAR,
@@ -48,7 +47,7 @@ enum class AutoFocusZone {
 }
 
 data class AutoFocusState(
-    val zone: AutoFocusZone = AutoFocusZone.SIDEBAR,
+    val zone: AutoFocusZone = AutoFocusZone.HEADER,
     val sidebarIndex: Int = 0,
     val headerIndex: Int = 0,
     val contentIndex: Int = 0
@@ -299,7 +298,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 isAutoCockpitMode = !it.isAutoCockpitMode,
                 selectedAutoTab = AutoNavTab.OVERVIEW,
-                autoFocus = AutoFocusState(zone = AutoFocusZone.SIDEBAR, sidebarIndex = 0),
+                autoFocus = AutoFocusState(zone = AutoFocusZone.HEADER, headerIndex = 0, contentIndex = 0),
                 activeModal = ActiveModal.NONE
             )
         }
@@ -372,95 +371,119 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         if (!isAutoVisible) return false
 
         val state = _uiState.value
-        val sidebarCount = AutoNavTab.entries.size + if (showExitButton) 1 else 0
-        val headerCount = 2 // Thème clair/sombre + Actualiser
-        val contentCount = contentItemCount(state)
+        if (state.activeModal != ActiveModal.NONE) {
+            if (command == VehicleCommand.BACK) {
+                closeModal()
+                return true
+            }
+            return false
+        }
+
+        val headerCount = 4 // Villes / Thème / Actualiser / Paramètres
+        val contentCount = contentItemCount()
 
         return when (command) {
             VehicleCommand.ROTATE_CW, VehicleCommand.NAV_NEXT -> {
-                moveFocusStep(delta = +1, sidebarCount = sidebarCount, headerCount = headerCount, contentCount = contentCount)
+                cycleUnifiedFocus(delta = +1, headerCount = headerCount, contentCount = contentCount)
                 true
             }
             VehicleCommand.ROTATE_CCW, VehicleCommand.NAV_PREVIOUS -> {
-                moveFocusStep(delta = -1, sidebarCount = sidebarCount, headerCount = headerCount, contentCount = contentCount)
+                cycleUnifiedFocus(delta = -1, headerCount = headerCount, contentCount = contentCount)
                 true
             }
             VehicleCommand.DPAD_DOWN -> {
                 when (state.autoFocus.zone) {
-                    AutoFocusZone.HEADER -> {
-                        _uiState.update { it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.CONTENT, contentIndex = 0)) }
+                    AutoFocusZone.HEADER, AutoFocusZone.SIDEBAR -> {
+                        _uiState.update {
+                            it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.CONTENT, contentIndex = 0))
+                        }
                     }
-                    else -> moveFocusStep(delta = +1, sidebarCount = sidebarCount, headerCount = headerCount, contentCount = contentCount)
+                    AutoFocusZone.CONTENT -> {
+                        val next = (state.autoFocus.contentIndex + 1).coerceAtMost(contentCount - 1)
+                        _uiState.update {
+                            it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.CONTENT, contentIndex = next))
+                        }
+                    }
                 }
                 true
             }
             VehicleCommand.DPAD_UP -> {
                 when (state.autoFocus.zone) {
                     AutoFocusZone.CONTENT -> {
-                        if (state.autoFocus.contentIndex == 0) {
-                            _uiState.update { it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.HEADER, headerIndex = 0)) }
+                        if (state.autoFocus.contentIndex <= 0) {
+                            _uiState.update {
+                                it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.HEADER, headerIndex = 0))
+                            }
                         } else {
-                            moveFocusStep(delta = -1, sidebarCount = sidebarCount, headerCount = headerCount, contentCount = contentCount)
+                            _uiState.update {
+                                it.copy(
+                                    autoFocus = it.autoFocus.copy(
+                                        zone = AutoFocusZone.CONTENT,
+                                        contentIndex = state.autoFocus.contentIndex - 1
+                                    )
+                                )
+                            }
                         }
                     }
-                    else -> moveFocusStep(delta = -1, sidebarCount = sidebarCount, headerCount = headerCount, contentCount = contentCount)
+                    else -> Unit
                 }
                 true
             }
             VehicleCommand.DPAD_RIGHT -> {
                 when (state.autoFocus.zone) {
-                    AutoFocusZone.SIDEBAR -> {
+                    AutoFocusZone.HEADER, AutoFocusZone.SIDEBAR -> {
+                        val next = (state.autoFocus.headerIndex + 1) % headerCount
                         _uiState.update {
-                            it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.CONTENT, contentIndex = 0))
+                            it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.HEADER, headerIndex = next))
                         }
                     }
                     AutoFocusZone.CONTENT -> {
-                        if (contentCount > 1 && state.selectedAutoTab == AutoNavTab.HOURLY) {
-                            moveFocusStep(delta = +1, sidebarCount = sidebarCount, headerCount = headerCount, contentCount = contentCount)
-                        } else {
+                        if (state.autoFocus.contentIndex == 0) {
                             _uiState.update {
-                                it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.HEADER, headerIndex = 0))
+                                it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.CONTENT, contentIndex = 1))
+                            }
+                        } else {
+                            val next = (state.autoFocus.contentIndex + 1).coerceAtMost(contentCount - 1)
+                            _uiState.update {
+                                it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.CONTENT, contentIndex = next))
                             }
                         }
-                    }
-                    AutoFocusZone.HEADER -> {
-                        moveFocusStep(delta = +1, sidebarCount = sidebarCount, headerCount = headerCount, contentCount = contentCount)
                     }
                 }
                 true
             }
             VehicleCommand.DPAD_LEFT -> {
                 when (state.autoFocus.zone) {
-                    AutoFocusZone.HEADER -> {
-                        if (state.autoFocus.headerIndex > 0) {
-                            moveFocusStep(delta = -1, sidebarCount = sidebarCount, headerCount = headerCount, contentCount = contentCount)
-                        } else {
-                            _uiState.update { it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.CONTENT)) }
+                    AutoFocusZone.HEADER, AutoFocusZone.SIDEBAR -> {
+                        val prev = (state.autoFocus.headerIndex - 1 + headerCount) % headerCount
+                        _uiState.update {
+                            it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.HEADER, headerIndex = prev))
                         }
                     }
                     AutoFocusZone.CONTENT -> {
-                        if (state.selectedAutoTab == AutoNavTab.HOURLY && state.autoFocus.contentIndex > 0) {
-                            moveFocusStep(delta = -1, sidebarCount = sidebarCount, headerCount = headerCount, contentCount = contentCount)
+                        if (state.autoFocus.contentIndex > 0) {
+                            _uiState.update {
+                                it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.CONTENT, contentIndex = 0))
+                            }
                         } else {
-                            _uiState.update { it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.SIDEBAR)) }
+                            _uiState.update {
+                                it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.HEADER, headerIndex = 0))
+                            }
                         }
                     }
-                    AutoFocusZone.SIDEBAR -> Unit
                 }
                 true
             }
             VehicleCommand.SELECT -> {
-                activateFocusedItem(showExitButton = showExitButton, isCurrentlyDark = isCurrentlyDark)
+                activateFocusedItem(isCurrentlyDark = isCurrentlyDark)
                 true
             }
             VehicleCommand.BACK -> {
                 when {
-                    state.autoFocus.zone != AutoFocusZone.SIDEBAR -> {
-                        _uiState.update { it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.SIDEBAR)) }
-                        true
-                    }
-                    state.selectedAutoTab != AutoNavTab.OVERVIEW -> {
-                        setAutoTab(AutoNavTab.OVERVIEW)
+                    state.autoFocus.zone == AutoFocusZone.CONTENT -> {
+                        _uiState.update {
+                            it.copy(autoFocus = it.autoFocus.copy(zone = AutoFocusZone.HEADER, headerIndex = 0))
+                        }
                         true
                     }
                     showExitButton -> {
@@ -474,84 +497,46 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun contentItemCount(state: WeatherUiState): Int = when (state.selectedAutoTab) {
-        AutoNavTab.OVERVIEW -> 4 // 4 KPI tiles (Pluie, Vent, Visibilité, Air/IQA)
-        AutoNavTab.HOURLY -> state.selectedSnapshot?.hourly?.size ?: 0
-        AutoNavTab.DAILY -> state.selectedSnapshot?.daily?.size ?: 0
-        AutoNavTab.CITIES -> state.preferences.savedCities.size + 1 // Villes + bouton "Ajouter une ville"
-    }
+    private fun contentItemCount(): Int = 4 // 0=Héro/Conseil, 1=Heures, 2=10 jours, 3=Détails
 
-    private fun moveFocusStep(
+    private fun cycleUnifiedFocus(
         delta: Int,
-        sidebarCount: Int,
         headerCount: Int,
         contentCount: Int
     ) {
+        val total = headerCount + contentCount
         _uiState.update { state ->
-            val f = state.autoFocus
-            val updated = when (f.zone) {
-                AutoFocusZone.SIDEBAR -> {
-                    val next = ((f.sidebarIndex + delta) % sidebarCount + sidebarCount) % sidebarCount
-                    f.copy(sidebarIndex = next)
-                }
-                AutoFocusZone.HEADER -> {
-                    val next = ((f.headerIndex + delta) % headerCount + headerCount) % headerCount
-                    f.copy(headerIndex = next)
-                }
-                AutoFocusZone.CONTENT -> {
-                    if (contentCount <= 0) f
-                    else {
-                        val next = ((f.contentIndex + delta) % contentCount + contentCount) % contentCount
-                        f.copy(contentIndex = next)
-                    }
-                }
+            val currentLinear = when (state.autoFocus.zone) {
+                AutoFocusZone.HEADER, AutoFocusZone.SIDEBAR -> state.autoFocus.headerIndex.coerceIn(0, headerCount - 1)
+                AutoFocusZone.CONTENT -> headerCount + state.autoFocus.contentIndex.coerceIn(0, contentCount - 1)
+            }
+            val nextLinear = ((currentLinear + delta) % total + total) % total
+            val updated = if (nextLinear < headerCount) {
+                state.autoFocus.copy(zone = AutoFocusZone.HEADER, headerIndex = nextLinear)
+            } else {
+                state.autoFocus.copy(zone = AutoFocusZone.CONTENT, contentIndex = nextLinear - headerCount)
             }
             state.copy(autoFocus = updated)
         }
     }
 
-    private fun activateFocusedItem(showExitButton: Boolean, isCurrentlyDark: Boolean) {
-        val state = _uiState.value
-        val f = state.autoFocus
+    private fun activateFocusedItem(isCurrentlyDark: Boolean) {
+        val f = _uiState.value.autoFocus
         when (f.zone) {
-            AutoFocusZone.SIDEBAR -> {
-                val tabs = AutoNavTab.entries
-                if (f.sidebarIndex < tabs.size) {
-                    val tab = tabs[f.sidebarIndex]
-                    _uiState.update {
-                        it.copy(
-                            selectedAutoTab = tab,
-                            autoFocus = it.autoFocus.copy(
-                                zone = AutoFocusZone.CONTENT,
-                                sidebarIndex = f.sidebarIndex,
-                                contentIndex = 0
-                            )
-                        )
-                    }
-                } else if (showExitButton) {
-                    toggleAutoCockpitMode()
+            AutoFocusZone.HEADER, AutoFocusZone.SIDEBAR -> {
+                when (f.headerIndex) {
+                    0 -> openModal(ActiveModal.CITIES)
+                    1 -> toggleThemeMode(isCurrentlyDark)
+                    2 -> refreshSelectedCity()
+                    3 -> openModal(ActiveModal.SETTINGS)
                 }
             }
-            AutoFocusZone.HEADER -> {
-                if (f.headerIndex == 0) toggleThemeMode(isCurrentlyDark) else refreshSelectedCity()
-            }
             AutoFocusZone.CONTENT -> {
-                when (state.selectedAutoTab) {
-                    AutoNavTab.OVERVIEW -> {
-                        // Pressing OK on KPI tile cycles to Hourly view for deeper glance
-                        setAutoTab(AutoNavTab.HOURLY)
-                    }
-                    AutoNavTab.CITIES -> {
-                        val city = state.preferences.savedCities.getOrNull(f.contentIndex)
-                        if (city != null) {
-                            selectCity(city)
-                        } else {
-                            openModal(ActiveModal.CITIES)
-                        }
-                    }
-                    AutoNavTab.HOURLY, AutoNavTab.DAILY -> {
-                        _uiState.update { it.copy(statusMessage = "Sélection validée") }
-                    }
+                when (f.contentIndex) {
+                    0 -> openModal(ActiveModal.CITIES)
+                    1 -> _uiState.update { it.copy(statusMessage = "Prévisions heure par heure") }
+                    2 -> _uiState.update { it.copy(statusMessage = "Prévisions sur 10 jours") }
+                    3 -> _uiState.update { it.copy(statusMessage = "Détails & qualité de l'air") }
                 }
             }
         }

@@ -25,7 +25,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.ThemeMode
 import com.example.input.VehicleInputNormalizer
 import com.example.input.VehicleMediaSessionManager
-import com.example.ui.screens.AutoCockpitScreen
 import com.example.ui.screens.CitiesManagerScreen
 import com.example.ui.screens.PixelWeatherMobileScreen
 import com.example.ui.screens.SettingsOverlayScreen
@@ -88,37 +87,25 @@ class MainActivity : ComponentActivity() {
                 }
 
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val isAutoHeadUnitFormFactor = maxWidth >= 680.dp
-                    val showAutoCockpit = isAutoHeadUnitFormFactor || uiState.isAutoCockpitMode
+                    val isLandscapeHeadUnit = maxWidth >= 600.dp
+                    val isLandscapeActive = isLandscapeHeadUnit || uiState.isAutoCockpitMode
 
-                    isAutoCockpitVisible = showAutoCockpit
-                    showExitAutoButton = !isAutoHeadUnitFormFactor
+                    isAutoCockpitVisible = isLandscapeActive
+                    showExitAutoButton = !isLandscapeHeadUnit
 
                     Box(modifier = Modifier.fillMaxSize()) {
-                        if (showAutoCockpit) {
-                            AutoCockpitScreen(
-                                uiState = uiState,
-                                onSelectTab = weatherViewModel::setAutoTab,
-                                onSelectCity = weatherViewModel::selectCity,
-                                onOpenCitiesManager = { weatherViewModel.openModal(ActiveModal.CITIES) },
-                                onRemoveCity = weatherViewModel::removeCity,
-                                onRefresh = weatherViewModel::refreshSelectedCity,
-                                onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
-                                onToggleDebug = weatherViewModel::toggleInputDebug,
-                                onFocusZoneClick = weatherViewModel::setFocusState,
-                                onExitAutoMode = weatherViewModel::toggleAutoCockpitMode,
-                                showExitButton = !isAutoHeadUnitFormFactor
-                            )
-                        } else {
-                            PixelWeatherMobileScreen(
-                                uiState = uiState,
-                                onOpenModal = weatherViewModel::openModal,
-                                onRefresh = weatherViewModel::refreshSelectedCity,
-                                onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
-                                onEnterAutoMode = weatherViewModel::toggleAutoCockpitMode,
-                                onStatusConsumed = weatherViewModel::consumeStatusMessage
-                            )
-                        }
+                        PixelWeatherMobileScreen(
+                            uiState = uiState,
+                            onOpenModal = weatherViewModel::openModal,
+                            onRefresh = weatherViewModel::refreshSelectedCity,
+                            onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
+                            onEnterAutoMode = weatherViewModel::toggleAutoCockpitMode,
+                            onStatusConsumed = weatherViewModel::consumeStatusMessage,
+                            isLandscapeForced = uiState.isAutoCockpitMode,
+                            showModeToggleButton = !isLandscapeHeadUnit,
+                            isInputFocusActive = isLandscapeActive,
+                            onFocusClick = weatherViewModel::setFocusState
+                        )
 
                         AnimatedVisibility(
                             visible = uiState.activeModal == ActiveModal.CITIES,
