@@ -84,6 +84,7 @@ import com.example.ui.theme.ExpressiveSunAmber
 import com.example.ui.theme.ExpressiveViolet
 import com.example.ui.theme.IconRainBlue
 import com.example.ui.theme.IconSunGold
+import com.example.ui.theme.LocalDisplayScale
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.OnLightPrimary
 import com.example.ui.theme.OnLightSecondary
@@ -127,7 +128,23 @@ fun GlassWeatherCard(
     } else {
         BorderStroke(1.dp, borderColor)
     }
-    val effectiveBg = if (focused) containerColor.copy(alpha = 0.92f) else containerColor
+    val isDark = LocalIsDarkTheme.current
+    val effectiveBg = if (focused) containerColor.copy(alpha = (containerColor.alpha + 0.22f).coerceAtMost(0.92f)) else containerColor
+    val sheenBrush = Brush.linearGradient(
+        colors = if (isDark) {
+            listOf(
+                Color.White.copy(alpha = 0.14f),
+                Color.White.copy(alpha = 0.03f),
+                Color.Transparent
+            )
+        } else {
+            listOf(
+                Color.White.copy(alpha = 0.42f),
+                Color.White.copy(alpha = 0.12f),
+                Color.Transparent
+            )
+        }
+    )
 
     val baseMod = modifier
         .scale(scale)
@@ -141,7 +158,11 @@ fun GlassWeatherCard(
         border = effectiveBorder,
         tonalElevation = 0.dp
     ) {
-        Box(modifier = Modifier.padding(contentPadding)) {
+        Box(
+            modifier = Modifier
+                .background(sheenBrush)
+                .padding(contentPadding)
+        ) {
             content()
         }
     }
@@ -156,8 +177,9 @@ fun CardSectionHeader(
     trailing: (@Composable () -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
+    val iconScale = LocalDisplayScale.current.iconFactor
     val resolvedTint = tint ?: if (isDark) OnSkySecondary else OnLightSecondary
-    val resolvedBg = iconBg ?: if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF1A3152).copy(alpha = 0.10f)
+    val resolvedBg = iconBg ?: if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.46f)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -170,15 +192,15 @@ fun CardSectionHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .background(resolvedBg, CircleShape),
+                    .size(32.dp * iconScale)
+                    .background(resolvedBg, ScallopedCookieShape(lobes = 8, innerRadiusRatio = 0.88f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = resolvedTint,
-                    modifier = Modifier.size(19.dp)
+                    modifier = Modifier.size(19.dp * iconScale)
                 )
             }
             Text(
@@ -231,9 +253,10 @@ fun DrivingAdvisoryBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            val iconScale = LocalDisplayScale.current.iconFactor
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(54.dp * iconScale)
                     .background(accent.copy(alpha = if (isDark) 0.24f else 0.16f), ScallopedCookieShape(lobes = 8, innerRadiusRatio = 0.86f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -241,7 +264,7 @@ fun DrivingAdvisoryBanner(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(26.dp * iconScale)
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -345,18 +368,19 @@ fun HourlyForecastCard(
                                 color = if (isNow || isFocused) primaryInk else secondaryInk,
                                 maxLines = 1
                             )
+                            val iconScale = LocalDisplayScale.current.iconFactor
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(44.dp * iconScale)
                                     .background(
-                                        color = if (isDark) Color.Transparent else Color(0x293373C4),
-                                        shape = CircleShape
+                                        color = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0x303373C4),
+                                        shape = ScallopedCookieShape(lobes = 9, innerRadiusRatio = 0.90f)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 PixelWeatherIcon(
                                     visualType = visual,
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(38.dp * iconScale)
                                 )
                             }
                             Text(
@@ -535,18 +559,19 @@ fun DailyForecastCard(
                             modifier = Modifier.width(52.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            val iconScale = LocalDisplayScale.current.iconFactor
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(40.dp * iconScale)
                                     .background(
-                                        color = if (isDark) Color.Transparent else Color(0x263373C4),
-                                        shape = CircleShape
+                                        color = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0x2B3373C4),
+                                        shape = ScallopedCookieShape(lobes = 9, innerRadiusRatio = 0.90f)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 PixelWeatherIcon(
                                     visualType = visual,
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(36.dp * iconScale)
                                 )
                             }
                             if (day.precipitationProb >= 15) {

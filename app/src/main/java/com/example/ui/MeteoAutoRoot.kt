@@ -52,7 +52,10 @@ fun MeteoAutoRootContent(
         )
     }
 
-    MyApplicationTheme(isDarkTheme = isDarkTheme) {
+    MyApplicationTheme(
+        isDarkTheme = isDarkTheme,
+        displayScale = uiState.preferences.displayScale
+    ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isLandscapeHeadUnit = forceLandscapeFullScreen || maxWidth >= 600.dp
             val isLandscapeActive = isLandscapeHeadUnit || uiState.isAutoCockpitMode
@@ -111,9 +114,11 @@ fun MeteoAutoRootContent(
                         tempUnit = uiState.preferences.tempUnit,
                         windUnit = uiState.preferences.windUnit,
                         themeMode = uiState.preferences.themeMode,
+                        displayScale = uiState.preferences.displayScale,
                         onSetTempUnit = weatherViewModel::setTempUnit,
                         onSetWindUnit = weatherViewModel::setWindUnit,
                         onSetThemeMode = weatherViewModel::setThemeMode,
+                        onSetDisplayScale = weatherViewModel::setDisplayScale,
                         onClose = weatherViewModel::closeModal
                     )
                 }

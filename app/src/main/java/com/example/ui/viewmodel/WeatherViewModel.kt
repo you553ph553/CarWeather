@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.location.LocationHelper
 import com.example.data.model.DefaultCities
+import com.example.data.model.DisplayScale
 import com.example.data.model.SavedCity
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.ThemeMode
@@ -278,6 +279,10 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { repository.preferencesRepository.setThemeMode(mode) }
+    }
+
+    fun setDisplayScale(scale: DisplayScale) {
+        viewModelScope.launch { repository.preferencesRepository.setDisplayScale(scale) }
     }
 
     fun toggleThemeMode(currentlyDark: Boolean) {

@@ -23,8 +23,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -32,6 +36,7 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.data.model.DisplayScale
 import com.example.data.model.SavedCity
 import com.example.data.model.SkyMood
 import com.example.data.model.TemperatureUnit
@@ -80,6 +86,7 @@ import com.example.ui.theme.OnSkyPrimary
 import com.example.ui.theme.OnSkySecondary
 import com.example.ui.theme.OnSkyTertiary
 import com.example.ui.theme.OutfitFontFamily
+import com.example.ui.theme.ScallopedCookieShape
 import com.example.ui.theme.toPalette
 
 @Composable
@@ -110,12 +117,12 @@ fun CitiesManagerScreen(
     val accentBlue = if (isDark) AutoAccentBlue else ExpressiveBlueLight
     val accentBlueContainer = if (isDark) AutoAccentBlueContainer else ExpressiveBlueLightContainer
     val bgBrush = if (isDark) {
-        Brush.verticalGradient(colors = listOf(Color(0xFF0C1524), Color(0xFF132033), AutoCockpitBg))
+        Brush.verticalGradient(colors = listOf(Color(0xD90A1426), Color(0xCC11203B), Color(0xE0070D1A)))
     } else {
-        Brush.verticalGradient(colors = listOf(Color(0xFFEAF2FC), Color(0xFFF3F7FD), Color(0xFFE3ECF9)))
+        Brush.verticalGradient(colors = listOf(Color(0xD4E6F1FF), Color(0xCCF2F7FF), Color(0xD9DCE9FC)))
     }
-    val surfaceRowBg = if (isDark) AutoSurfaceCard else Color.White
-    val surfaceRowBorder = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0x26122A4A)
+    val surfaceRowBg = if (isDark) Color(0x47162542) else Color(0x99FFFFFF)
+    val surfaceRowBorder = if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.72f)
 
     Box(
         modifier = Modifier
@@ -495,14 +502,17 @@ fun CitiesManagerScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsOverlayScreen(
     tempUnit: TemperatureUnit,
     windUnit: WindUnit,
     themeMode: ThemeMode,
+    displayScale: DisplayScale,
     onSetTempUnit: (TemperatureUnit) -> Unit,
     onSetWindUnit: (WindUnit) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetDisplayScale: (DisplayScale) -> Unit,
     onClose: () -> Unit
 ) {
     BackHandler(onBack = onClose)
@@ -511,19 +521,20 @@ fun SettingsOverlayScreen(
     val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
     val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
     val accentBlue = if (isDark) AutoAccentBlue else ExpressiveBlueLight
-    val accentBlueContainer = if (isDark) AutoAccentBlueContainer else ExpressiveBlueLightContainer
-    val sheetBg = if (isDark) Color(0xFF131D2E) else Color(0xFFF7FAFF)
-    val sheetBorder = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0x26122A4A)
+    val accentBlueContainer = if (isDark) AutoAccentBlueContainer.copy(alpha = 0.80f) else ExpressiveBlueLightContainer.copy(alpha = 0.88f)
+    val sheetBg = if (isDark) Color(0xBA0F1B30) else Color(0xCCF4F8FF)
+    val sheetBorder = if (isDark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.80f)
     val chipColors = FilterChipDefaults.filterChipColors(
         selectedContainerColor = accentBlueContainer,
         selectedLabelColor = accentBlue,
-        labelColor = secondaryInk
+        labelColor = secondaryInk,
+        containerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.55f)
     )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (isDark) 0.65f else 0.42f))
+            .background(Color.Black.copy(alpha = if (isDark) 0.48f else 0.26f))
             .clickable(onClick = onClose)
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.BottomCenter
@@ -533,13 +544,14 @@ fun SettingsOverlayScreen(
                 .fillMaxWidth()
                 .padding(14.dp)
                 .clickable(enabled = false, onClick = {}),
-            shape = RoundedCornerShape(30.dp),
+            shape = RoundedCornerShape(32.dp),
             color = sheetBg,
-            border = BorderStroke(1.dp, sheetBorder)
+            border = BorderStroke(1.2.dp, sheetBorder)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
@@ -566,16 +578,74 @@ fun SettingsOverlayScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .background(
+                                    accentBlue.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                    ScallopedCookieShape(lobes = 8, innerRadiusRatio = 0.86f)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FormatSize,
+                                contentDescription = null,
+                                tint = accentBlue,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                        Text(
+                            text = "Taille polices & icônes (écrans voiture)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = secondaryInk
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DisplayScale.entries.forEach { scale ->
+                            val tag = when (scale) {
+                                DisplayScale.NORMAL -> "scale_normal_chip"
+                                DisplayScale.LARGE -> "scale_large_chip"
+                                DisplayScale.XLARGE -> "scale_xlarge_chip"
+                            }
+                            FilterChip(
+                                selected = displayScale == scale,
+                                onClick = { onSetDisplayScale(scale) },
+                                label = { Text(scale.labelFr) },
+                                shape = ExpressiveShapes.Pill,
+                                colors = chipColors,
+                                modifier = Modifier.testTag(tag)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Aperçu : 19° • Ensoleillé (×${String.format("%.2f", displayScale.fontFactor)})",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = accentBlue
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Thème",
                         style = MaterialTheme.typography.titleSmall,
                         color = secondaryInk
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         FilterChip(
                             selected = themeMode == ThemeMode.DARK,
                             onClick = { onSetThemeMode(ThemeMode.DARK) },
                             label = { Text("Sombre") },
+                            shape = ExpressiveShapes.Pill,
                             colors = chipColors,
                             modifier = Modifier.testTag("theme_dark_chip")
                         )
@@ -583,6 +653,7 @@ fun SettingsOverlayScreen(
                             selected = themeMode == ThemeMode.LIGHT,
                             onClick = { onSetThemeMode(ThemeMode.LIGHT) },
                             label = { Text("Clair") },
+                            shape = ExpressiveShapes.Pill,
                             colors = chipColors,
                             modifier = Modifier.testTag("theme_light_chip")
                         )
@@ -590,6 +661,7 @@ fun SettingsOverlayScreen(
                             selected = themeMode == ThemeMode.SYSTEM,
                             onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
                             label = { Text("Système") },
+                            shape = ExpressiveShapes.Pill,
                             colors = chipColors,
                             modifier = Modifier.testTag("theme_system_chip")
                         )
@@ -602,11 +674,15 @@ fun SettingsOverlayScreen(
                         style = MaterialTheme.typography.titleSmall,
                         color = secondaryInk
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         FilterChip(
                             selected = tempUnit == TemperatureUnit.CELSIUS,
                             onClick = { onSetTempUnit(TemperatureUnit.CELSIUS) },
                             label = { Text("Celsius (°C)") },
+                            shape = ExpressiveShapes.Pill,
                             colors = chipColors,
                             modifier = Modifier.testTag("unit_celsius_chip")
                         )
@@ -614,6 +690,7 @@ fun SettingsOverlayScreen(
                             selected = tempUnit == TemperatureUnit.FAHRENHEIT,
                             onClick = { onSetTempUnit(TemperatureUnit.FAHRENHEIT) },
                             label = { Text("Fahrenheit (°F)") },
+                            shape = ExpressiveShapes.Pill,
                             colors = chipColors,
                             modifier = Modifier.testTag("unit_fahrenheit_chip")
                         )
@@ -626,11 +703,15 @@ fun SettingsOverlayScreen(
                         style = MaterialTheme.typography.titleSmall,
                         color = secondaryInk
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         FilterChip(
                             selected = windUnit == WindUnit.KMH,
                             onClick = { onSetWindUnit(WindUnit.KMH) },
                             label = { Text("km/h") },
+                            shape = ExpressiveShapes.Pill,
                             colors = chipColors,
                             modifier = Modifier.testTag("unit_kmh_chip")
                         )
@@ -638,6 +719,7 @@ fun SettingsOverlayScreen(
                             selected = windUnit == WindUnit.MPH,
                             onClick = { onSetWindUnit(WindUnit.MPH) },
                             label = { Text("mph") },
+                            shape = ExpressiveShapes.Pill,
                             colors = chipColors,
                             modifier = Modifier.testTag("unit_mph_chip")
                         )
@@ -645,11 +727,12 @@ fun SettingsOverlayScreen(
                 }
 
                 Surface(
-                    color = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF1A3152).copy(alpha = 0.06f),
+                    color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, sheetBorder.copy(alpha = 0.6f)),
                     shape = ExpressiveShapes.CardStandard
                 ) {
                     Text(
-                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Navigation molette rotative, DPAD, volant & Car App Library. Option debug disponible dans le menu Villes.",
+                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Material You translucide, navigation molette rotative, DPAD, volant & Surface Android Auto. Option debug dans le menu Villes.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = secondaryInk,
                         modifier = Modifier.padding(14.dp)

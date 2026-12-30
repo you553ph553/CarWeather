@@ -2,8 +2,14 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -62,6 +68,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -91,6 +100,7 @@ import com.example.ui.theme.ExpressiveBlueLight
 import com.example.ui.theme.ExpressiveCyan
 import com.example.ui.theme.ExpressiveShapes
 import com.example.ui.theme.ExpressiveSunAmber
+import com.example.ui.theme.LocalDisplayScale
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.OnSkyPrimary
 import com.example.ui.theme.OnSkySecondary
@@ -118,13 +128,15 @@ fun PixelWeatherMobileScreen(
     onFocusClick: (AutoFocusZone, Int) -> Unit = { _, _ -> }
 ) {
     val isDark = LocalIsDarkTheme.current
+    val iconScale = LocalDisplayScale.current.iconFactor
+    val topIconSize = (24.dp * iconScale.coerceAtMost(1.22f))
     val snapshot = uiState.selectedSnapshot
     val skyMood = snapshot?.condition?.skyMood ?: SkyMood.SUNNY_DAY
     val palette = skyMood.toPalette(isDark)
     val primaryInk = palette.textPrimary
     val secondaryInk = palette.textSecondary
-    val pillBg = if (isDark) Color(0x3DFFFFFF) else Color(0xB8FFFFFF)
-    val pillBorder = if (isDark) Color(0x47FFFFFF) else Color(0x33122A4A)
+    val pillBg = if (isDark) Color(0x2BFFFFFF) else Color(0x7DFFFFFF)
+    val pillBorder = if (isDark) Color(0x52FFFFFF) else Color(0x78FFFFFF)
     val focusAccent = if (isDark) ExpressiveCyan else Color(0xFF007DA6)
     val activeFocus = uiState.autoFocus
 
@@ -177,15 +189,43 @@ fun PixelWeatherMobileScreen(
             AmbientWeatherLayer(visualType = snapshot.condition.visualType)
         }
 
+        // Material You Expressive ambient tonal aura blobs behind translucent glass cards
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.accentColor.copy(alpha = if (isDark) 0.24f else 0.18f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.85f, size.height * 0.16f),
+                    radius = size.minDimension * 0.72f
+                ),
+                center = Offset(size.width * 0.85f, size.height * 0.16f),
+                radius = size.minDimension * 0.72f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.topColor.copy(alpha = if (isDark) 0.22f else 0.16f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.12f, size.height * 0.62f),
+                    radius = size.minDimension * 0.65f
+                ),
+                center = Offset(size.width * 0.12f, size.height * 0.62f),
+                radius = size.minDimension * 0.65f
+            )
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            palette.scrimTop.copy(alpha = 0.34f),
+                            palette.scrimTop.copy(alpha = 0.20f),
                             Color.Transparent,
-                            palette.scrimBottom.copy(alpha = 0.56f)
+                            palette.scrimBottom.copy(alpha = 0.36f)
                         )
                     )
                 )
@@ -226,7 +266,8 @@ fun PixelWeatherMobileScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Menu,
                                 contentDescription = "Gérer les villes enregistrées",
-                                tint = primaryInk
+                                tint = primaryInk,
+                                modifier = Modifier.size(topIconSize)
                             )
                         }
                     }
@@ -279,7 +320,8 @@ fun PixelWeatherMobileScreen(
                             Icon(
                                 imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                                 contentDescription = if (isDark) "Passer en mode clair" else "Passer en mode sombre",
-                                tint = if (isDark) ExpressiveSunAmber else ExpressiveBlueLight
+                                tint = if (isDark) ExpressiveSunAmber else ExpressiveBlueLight,
+                                modifier = Modifier.size(topIconSize)
                             )
                         }
                     }
@@ -307,7 +349,8 @@ fun PixelWeatherMobileScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = "Actualiser la météo",
-                                    tint = primaryInk
+                                    tint = primaryInk,
+                                    modifier = Modifier.size(topIconSize)
                                 )
                             }
                         }
@@ -329,7 +372,8 @@ fun PixelWeatherMobileScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Tune,
                                 contentDescription = "Paramètres des unités",
-                                tint = primaryInk
+                                tint = primaryInk,
+                                modifier = Modifier.size(topIconSize)
                             )
                         }
                     }
@@ -762,23 +806,46 @@ private fun PixelWeatherHeroSection(
 
             Spacer(Modifier.width(8.dp))
 
+            val iconScale = LocalDisplayScale.current.iconFactor
+            val effectiveHalo = (haloSize * iconScale.coerceAtMost(1.20f))
+            val effectiveIcon = (iconSize * iconScale.coerceAtMost(1.22f))
+            val infiniteTransition = rememberInfiniteTransition(label = "hero_scallop_spin")
+            val haloRotation by infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 28000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "halo_rotation"
+            )
+
             Box(
-                modifier = Modifier
-                    .size(haloSize)
-                    .background(
-                        brush = Brush.radialGradient(
-                            if (isDark) listOf(Color(0x40FFFFFF), Color(0x18FFFFFF))
-                            else listOf(Color(0x453373C4), Color(0x203373C4))
-                        ),
-                        shape = ScallopedCookieShape(lobes = 10, innerRadiusRatio = 0.88f)
-                    ),
+                modifier = Modifier.size(effectiveHalo),
                 contentAlignment = Alignment.Center
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { rotationZ = haloRotation }
+                        .background(
+                            brush = Brush.radialGradient(
+                                if (isDark) listOf(palette.accentColor.copy(alpha = 0.28f), Color(0x16FFFFFF))
+                                else listOf(palette.accentColor.copy(alpha = 0.22f), Color(0x38FFFFFF))
+                            ),
+                            shape = ScallopedCookieShape(lobes = 10, innerRadiusRatio = 0.87f)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.65f),
+                            shape = ScallopedCookieShape(lobes = 10, innerRadiusRatio = 0.87f)
+                        )
+                )
                 PixelWeatherIcon(
                     visualType = snapshot.condition.visualType,
                     contentDescriptionText = "Icône météo actuelle",
                     animated = true,
-                    modifier = Modifier.size(iconSize)
+                    modifier = Modifier.size(effectiveIcon)
                 )
             }
         }

@@ -9,9 +9,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.example.data.model.DisplayScale
 
 val LocalIsDarkTheme = compositionLocalOf { true }
+val LocalDisplayScale = compositionLocalOf { DisplayScale.NORMAL }
 
 private val PixelWeatherDarkColorScheme = darkColorScheme(
     primary = PrimaryBlue,
@@ -67,10 +71,20 @@ val PixelWeatherShapes = Shapes(
 @Composable
 fun MyApplicationTheme(
     isDarkTheme: Boolean = true,
+    displayScale: DisplayScale = DisplayScale.NORMAL,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (isDarkTheme) PixelWeatherDarkColorScheme else PixelWeatherLightColorScheme
-    CompositionLocalProvider(LocalIsDarkTheme provides isDarkTheme) {
+    val baseDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = baseDensity.density,
+        fontScale = (baseDensity.fontScale * displayScale.fontFactor).coerceIn(0.85f, 1.85f)
+    )
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides isDarkTheme,
+        LocalDisplayScale provides displayScale,
+        LocalDensity provides scaledDensity
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = PixelWeatherTypography,

@@ -187,6 +187,16 @@ enum class ThemeMode {
     LIGHT
 }
 
+enum class DisplayScale(
+    val labelFr: String,
+    val fontFactor: Float,
+    val iconFactor: Float
+) {
+    NORMAL("Standard", 1.0f, 1.0f),
+    LARGE("Grand", 1.15f, 1.18f),
+    XLARGE("Très grand", 1.30f, 1.34f)
+}
+
 data class SavedCity(
     val id: String,
     val name: String,
@@ -288,7 +298,8 @@ data class WeatherPreferences(
     val selectedCityId: String,
     val tempUnit: TemperatureUnit,
     val windUnit: WindUnit,
-    val themeMode: ThemeMode = ThemeMode.DARK
+    val themeMode: ThemeMode = ThemeMode.DARK,
+    val displayScale: DisplayScale = DisplayScale.NORMAL
 )
 
 object DefaultCities {

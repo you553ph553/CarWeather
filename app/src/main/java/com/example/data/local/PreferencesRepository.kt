@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.DefaultCities
+import com.example.data.model.DisplayScale
 import com.example.data.model.SavedCity
 import com.example.data.model.TemperatureUnit
 import com.example.data.model.ThemeMode
@@ -35,6 +36,7 @@ class PreferencesRepository(private val context: Context) {
         val TEMP_UNIT = stringPreferencesKey("temp_unit")
         val WIND_UNIT = stringPreferencesKey("wind_unit")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DISPLAY_SCALE = stringPreferencesKey("display_scale")
     }
 
     val preferencesFlow: Flow<WeatherPreferences> = context.weatherDataStore.data.map { prefs ->
@@ -65,12 +67,19 @@ class PreferencesRepository(private val context: Context) {
             else -> ThemeMode.DARK
         }
 
+        val displayScale = when (prefs[Keys.DISPLAY_SCALE]) {
+            DisplayScale.LARGE.name -> DisplayScale.LARGE
+            DisplayScale.XLARGE.name -> DisplayScale.XLARGE
+            else -> DisplayScale.NORMAL
+        }
+
         WeatherPreferences(
             savedCities = parsedCities,
             selectedCityId = selectedId,
             tempUnit = tempUnit,
             windUnit = windUnit,
-            themeMode = themeMode
+            themeMode = themeMode,
+            displayScale = displayScale
         )
     }
 
@@ -103,6 +112,12 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setThemeMode(mode: ThemeMode) {
         context.weatherDataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = mode.name
+        }
+    }
+
+    suspend fun setDisplayScale(scale: DisplayScale) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[Keys.DISPLAY_SCALE] = scale.name
         }
     }
 }
