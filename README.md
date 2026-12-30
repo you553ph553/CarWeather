@@ -1,4 +1,4 @@
-# Météo Auto (v1.6)
+# Météo Auto (v1.7)
 
 Application météo inspirée de **Google Pixel Weather** & **Material You 2027 (M3 Expressive)** pour mobile et **Android Auto**, compatible avec les **molettes rotatives** (dont **Skoda Octavia Swing 3**), pavés directionnels (`DPAD`), bouton `BACK` et **commandes au volant**.
 
@@ -8,7 +8,7 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
 .
 ├── .github/workflows/android-release.yml   # Build APK signé OTA + publication GitHub Releases automatique
 ├── app/
-│   ├── build.gradle.kts                    # versionCode = 7, versionName = "1.6", Car App Library 1.7.0
+│   ├── build.gradle.kts                    # versionCode = 8, versionName = "1.7", Car App Library 1.7.0
 │   └── src/
 │       ├── main/
 │       │   ├── AndroidManifest.xml         # Permissions, uses-feature non-touch/rotary, CarAppService
@@ -16,9 +16,9 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
 │       │   └── java/com/example/
 │       │       ├── MainActivity.kt         # Interception dispatchKeyEvent / dispatchGenericMotionEvent + MediaSession
 │       │       ├── car/
-│       │       │   ├── WeatherCarAppService.kt     # CarAppService + Session Android Auto
-│       │       │   ├── WeatherCarScreens.kt        # PaneTemplate & ListTemplate (ParkedOnlyOnClickListener, OnBackPressedCallback, ConstraintManager)
-│       │       │   └── WeatherCarSurfaceCallback.kt # SurfaceCallback pan/zoom/fling/click prêt pour carte
+│       │       │   ├── WeatherCarAppService.kt     # CarAppService + Session Android Auto (catégorie NAVIGATION)
+│       │       │   ├── WeatherCarScreens.kt        # NavigationTemplate plein écran + Action.PAN
+│       │       │   └── WeatherCarSurfaceCallback.kt # VirtualDisplay + Presentation + ComposeView (onClick/onScroll/onFling)
 │       │       ├── input/
 │       │       │   ├── VehicleInputController.kt   # Normalisation universelle molette / DPAD / ENTER / BACK / médias + log debug
 │       │       │   └── VehicleMediaSessionManager.kt # MediaSession native pour boutons au volant
@@ -35,11 +35,10 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
 
 ## Double architecture Android Auto (sans hack / 100 % conforme Google Play)
 
-1. **Android Auto natif (Car App Library 1.7.0)** :
-   - `WeatherCarAppService` (`androidx.car.app.category.WEATHER`) → `WeatherCarSession` → `WeatherCarHomeScreen` (`PaneTemplate`), `WeatherCarForecastScreen` (`ListTemplate`), `WeatherCarCitiesScreen` (`ListTemplate`).
-   - L'hôte Android Auto gère nativement le focus rotatif (Skoda Swing 3, MMI, iDrive) sur `ActionStrip` et les `Row`.
-   - Respect de `ConstraintManager.CONTENT_LIMIT_TYPE_LIST` (sécurité en conduite) et utilisation de `ParkedOnlyOnClickListener` pour ouvrir l'app téléphone.
-   - `OnBackPressedCallback` explicite sur chaque écran.
+1. **Android Auto plein écran Compose (`NavigationTemplate` + `Surface`)** :
+   - `WeatherCarAppService` (`androidx.car.app.category.NAVIGATION`, permissions `NAVIGATION_TEMPLATES` & `ACCESS_SURFACE`, `minCarApiLevel = 5`) → `WeatherCarHomeScreen` (`NavigationTemplate` avec `Action.PAN`).
+   - `WeatherCarSurfaceCallback` crée un `VirtualDisplay` sur la `Surface` de la voiture, y attache une `Presentation` hébergeant une `ComposeView` (`LifecycleOwner`, `ViewModelStoreOwner`, `SavedStateRegistryOwner`, `OnBackPressedDispatcherOwner`) affichant exactement le même composable racine `MeteoAutoRootContent` que `MainActivity` en plein écran paysage.
+   - Transmission directe de `onClick`, `onScroll` et `onFling` vers la `ComposeView` et libération complète de `Presentation` / `VirtualDisplay` lors de `onSurfaceDestroyed`.
 2. **Interface unifiée téléphone & paysage Android Auto (`MainActivity` + `PixelWeatherMobileScreen`)** :
    - Affichage **100 % identique** à l'application téléphone sur Android Auto, adapté automatiquement en **paysage 2 colonnes** (héros + conseil route à gauche ; prévisions horaires, 10 jours et toutes les cartes météo Bento à droite).
    - Interception directe dans `dispatchKeyEvent` (`KEYCODE_DPAD_*`, `DPAD_CENTER`, `ENTER`, `NAVIGATE_PREVIOUS/NEXT`, `BACK`, `KEYCODE_MEDIA_*`) et `dispatchGenericMotionEvent` (`MotionEvent.ACTION_SCROLL` avec `SOURCE_ROTARY_ENCODER`, `AXIS_SCROLL`, `AXIS_VSCROLL`, `AXIS_HSCROLL`).
