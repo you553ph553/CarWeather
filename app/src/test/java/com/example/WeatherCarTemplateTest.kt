@@ -60,4 +60,31 @@ class WeatherCarTemplateTest {
 
         assertNotNull(template)
     }
+
+    @Test
+    fun `carSurfaceInsets computes exact coolwalk split view margins`() {
+        val insets = com.example.ui.CarSurfaceInsets.fromVisibleRect(
+            surfaceWidth = 1280,
+            surfaceHeight = 720,
+            visibleLeft = 100,
+            visibleTop = 48,
+            visibleRight = 820,
+            visibleBottom = 680
+        )
+        org.junit.Assert.assertEquals(100, insets.leftPx)
+        org.junit.Assert.assertEquals(48, insets.topPx)
+        org.junit.Assert.assertEquals(460, insets.rightPx)
+        org.junit.Assert.assertEquals(40, insets.bottomPx)
+        org.junit.Assert.assertTrue(insets.hasInsets)
+
+        val empty = com.example.ui.CarSurfaceInsets.fromVisibleRect(
+            surfaceWidth = 1280,
+            surfaceHeight = 720,
+            visibleLeft = 0,
+            visibleTop = 0,
+            visibleRight = 1280,
+            visibleBottom = 720
+        )
+        org.junit.Assert.assertFalse(empty.hasInsets)
+    }
 }

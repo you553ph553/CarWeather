@@ -6,11 +6,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.ThemeMode
@@ -22,13 +25,52 @@ import com.example.ui.viewmodel.ActiveModal
 import com.example.ui.viewmodel.WeatherViewModel
 
 /**
+ * Pixel insets reported by Android Auto's [androidx.car.app.SurfaceCallback.onVisibleAreaChanged]
+ * so content adapts cleanly to Coolwalk Split View panes while the sky background stays full-bleed.
+ */
+data class CarSurfaceInsets(
+    val leftPx: Int = 0,
+    val topPx: Int = 0,
+    val rightPx: Int = 0,
+    val bottomPx: Int = 0
+) {
+    val hasInsets: Boolean
+        get() = leftPx > 0 || topPx > 0 || rightPx > 0 || bottomPx > 0
+
+    companion object {
+        fun fromVisibleRect(
+            surfaceWidth: Int,
+            surfaceHeight: Int,
+            visibleLeft: Int,
+            visibleTop: Int,
+            visibleRight: Int,
+            visibleBottom: Int
+        ): CarSurfaceInsets {
+            if (surfaceWidth <= 0 || surfaceHeight <= 0) return CarSurfaceInsets()
+            val clampedLeft = visibleLeft.coerceIn(0, surfaceWidth)
+            val clampedTop = visibleTop.coerceIn(0, surfaceHeight)
+            val clampedRight = visibleRight.coerceIn(clampedLeft, surfaceWidth)
+            val clampedBottom = visibleBottom.coerceIn(clampedTop, surfaceHeight)
+            return CarSurfaceInsets(
+                leftPx = clampedLeft,
+                topPx = clampedTop,
+                rightPx = (surfaceWidth - clampedRight).coerceAtLeast(0),
+                bottomPx = (surfaceHeight - clampedBottom).coerceAtLeast(0)
+            )
+        }
+    }
+}
+
+/**
  * Shared root Compose UI reused identically on both the phone ([com.example.MainActivity])
- * and Android Auto's full-screen landscape [android.app.Presentation] Surface.
+ * and Android Auto's [android.app.Presentation] Surface (full screen & Coolwalk Split View).
  */
 @Composable
 fun MeteoAutoRootContent(
     weatherViewModel: WeatherViewModel,
     forceLandscapeFullScreen: Boolean = false,
+    isCarSplitViewHost: Boolean = false,
+    carSurfaceInsets: CarSurfaceInsets = CarSurfaceInsets(),
     onRequestLocationPermission: () -> Unit = {},
     onThemeChanged: (Boolean) -> Unit = {},
     onSelectedCityChanged: (cityName: String, conditionLabel: String) -> Unit = { _, _ -> }
@@ -56,8 +98,18 @@ fun MeteoAutoRootContent(
         isDarkTheme = isDarkTheme,
         displayScale = uiState.preferences.displayScale
     ) {
+        val density = LocalDensity.current
+        val safeContentPadding = with(density) {
+            PaddingValues(
+                start = carSurfaceInsets.leftPx.toDp(),
+                top = carSurfaceInsets.topPx.toDp(),
+                end = carSurfaceInsets.rightPx.toDp(),
+                bottom = carSurfaceInsets.bottomPx.toDp()
+            )
+        }
+
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isLandscapeHeadUnit = forceLandscapeFullScreen || maxWidth >= 600.dp
+            val isLandscapeHeadUnit = isCarSplitViewHost || forceLandscapeFullScreen || maxWidth >= 600.dp
             val isLandscapeActive = isLandscapeHeadUnit || uiState.isAutoCockpitMode
 
             Box(modifier = Modifier.fillMaxSize()) {
@@ -68,9 +120,10 @@ fun MeteoAutoRootContent(
                     onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
                     onEnterAutoMode = weatherViewModel::toggleAutoCockpitMode,
                     onStatusConsumed = weatherViewModel::consumeStatusMessage,
-                    isLandscapeForced = forceLandscapeFullScreen || uiState.isAutoCockpitMode,
+                    isLandscapeForced = uiState.isAutoCockpitMode,
                     showModeToggleButton = !isLandscapeHeadUnit,
                     isInputFocusActive = isLandscapeActive,
+                    safeContentPadding = safeContentPadding,
                     onFocusClick = weatherViewModel::setFocusState
                 )
 
@@ -79,30 +132,39 @@ fun MeteoAutoRootContent(
                     enter = fadeIn(),
                     exit = fadeOut()
                 ) {
-                    CitiesManagerScreen(
-                        savedCities = uiState.preferences.savedCities,
-                        selectedCityId = uiState.preferences.selectedCityId,
-                        snapshots = uiState.snapshots,
-                        tempUnit = uiState.preferences.tempUnit,
-                        searchQuery = uiState.searchQuery,
-                        searchResults = uiState.searchResults,
-                        isSearching = uiState.isSearching,
-                        isLocatingGps = uiState.isLocatingGps,
-                        isInputDebugEnabled = uiState.isInputDebugEnabled,
-                        onSearchQueryChange = weatherViewModel::onSearchQueryChanged,
-                        onSelectCity = weatherViewModel::selectCity,
-                        onAddCity = weatherViewModel::addCity,
-                        onRemoveCity = weatherViewModel::removeCity,
-                        onUseGps = {
-                            if (weatherViewModel.hasLocationPermission()) {
-                                weatherViewModel.fetchCurrentGpsLocation()
-                            } else {
-                                onRequestLocationPermission()
-                            }
-                        },
-                        onToggleInputDebug = weatherViewModel::toggleInputDebug,
-                        onClose = weatherViewModel::closeModal
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (carSurfaceInsets.hasInsets) Modifier.padding(safeContentPadding)
+                                else Modifier
+                            )
+                    ) {
+                        CitiesManagerScreen(
+                            savedCities = uiState.preferences.savedCities,
+                            selectedCityId = uiState.preferences.selectedCityId,
+                            snapshots = uiState.snapshots,
+                            tempUnit = uiState.preferences.tempUnit,
+                            searchQuery = uiState.searchQuery,
+                            searchResults = uiState.searchResults,
+                            isSearching = uiState.isSearching,
+                            isLocatingGps = uiState.isLocatingGps,
+                            isInputDebugEnabled = uiState.isInputDebugEnabled,
+                            onSearchQueryChange = weatherViewModel::onSearchQueryChanged,
+                            onSelectCity = weatherViewModel::selectCity,
+                            onAddCity = weatherViewModel::addCity,
+                            onRemoveCity = weatherViewModel::removeCity,
+                            onUseGps = {
+                                if (weatherViewModel.hasLocationPermission()) {
+                                    weatherViewModel.fetchCurrentGpsLocation()
+                                } else {
+                                    onRequestLocationPermission()
+                                }
+                            },
+                            onToggleInputDebug = weatherViewModel::toggleInputDebug,
+                            onClose = weatherViewModel::closeModal
+                        )
+                    }
                 }
 
                 AnimatedVisibility(
@@ -110,17 +172,26 @@ fun MeteoAutoRootContent(
                     enter = fadeIn(),
                     exit = fadeOut()
                 ) {
-                    SettingsOverlayScreen(
-                        tempUnit = uiState.preferences.tempUnit,
-                        windUnit = uiState.preferences.windUnit,
-                        themeMode = uiState.preferences.themeMode,
-                        displayScale = uiState.preferences.displayScale,
-                        onSetTempUnit = weatherViewModel::setTempUnit,
-                        onSetWindUnit = weatherViewModel::setWindUnit,
-                        onSetThemeMode = weatherViewModel::setThemeMode,
-                        onSetDisplayScale = weatherViewModel::setDisplayScale,
-                        onClose = weatherViewModel::closeModal
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (carSurfaceInsets.hasInsets) Modifier.padding(safeContentPadding)
+                                else Modifier
+                            )
+                    ) {
+                        SettingsOverlayScreen(
+                            tempUnit = uiState.preferences.tempUnit,
+                            windUnit = uiState.preferences.windUnit,
+                            themeMode = uiState.preferences.themeMode,
+                            displayScale = uiState.preferences.displayScale,
+                            onSetTempUnit = weatherViewModel::setTempUnit,
+                            onSetWindUnit = weatherViewModel::setWindUnit,
+                            onSetThemeMode = weatherViewModel::setThemeMode,
+                            onSetDisplayScale = weatherViewModel::setDisplayScale,
+                            onClose = weatherViewModel::closeModal
+                        )
+                    }
                 }
             }
         }

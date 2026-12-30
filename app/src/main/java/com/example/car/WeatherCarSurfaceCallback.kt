@@ -20,8 +20,10 @@ import androidx.car.app.CarToast
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -35,8 +37,10 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.R
+import com.example.ui.CarSurfaceInsets
 import com.example.ui.MeteoAutoRootContent
 import com.example.ui.viewmodel.WeatherViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Renders the exact same Compose root UI ([MeteoAutoRootContent]) as [com.example.MainActivity]
@@ -61,6 +65,8 @@ class WeatherCarSurfaceCallback(
     private var surfaceWidth: Int = 0
     private var surfaceHeight: Int = 0
     private var visibleArea: Rect? = null
+    private var stableArea: Rect? = null
+    private val carSurfaceInsetsFlow = MutableStateFlow(CarSurfaceInsets())
 
     // Synthetic gesture tracking for onScroll / onFling forwarding into ComposeView
     private var isGestureActive: Boolean = false
@@ -124,10 +130,13 @@ class WeatherCarSurfaceCallback(
                 setViewTreeViewModelStoreOwner(owner)
                 setViewTreeSavedStateRegistryOwner(owner)
                 setContent {
+                    val surfaceInsets by carSurfaceInsetsFlow.collectAsStateWithLifecycle()
                     CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides owner) {
                         MeteoAutoRootContent(
                             weatherViewModel = viewModel,
-                            forceLandscapeFullScreen = true,
+                            forceLandscapeFullScreen = false,
+                            isCarSplitViewHost = true,
+                            carSurfaceInsets = surfaceInsets,
                             onRequestLocationPermission = {
                                 CarToast.makeText(
                                     carContext,
@@ -157,10 +166,30 @@ class WeatherCarSurfaceCallback(
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
         this.visibleArea = visibleArea
+        updateSurfaceInsets()
     }
 
     override fun onStableAreaChanged(stableArea: Rect) {
-        // Full-screen Compose layout adapts dynamically to the hosted Presentation dimensions.
+        this.stableArea = stableArea
+        if (this.visibleArea == null || this.visibleArea?.isEmpty == true) {
+            updateSurfaceInsets()
+        }
+    }
+
+    private fun updateSurfaceInsets() {
+        val activeRect = visibleArea?.takeIf { !it.isEmpty } ?: stableArea?.takeIf { !it.isEmpty }
+        if (activeRect == null || surfaceWidth <= 0 || surfaceHeight <= 0) {
+            carSurfaceInsetsFlow.value = CarSurfaceInsets()
+            return
+        }
+        carSurfaceInsetsFlow.value = CarSurfaceInsets.fromVisibleRect(
+            surfaceWidth = surfaceWidth,
+            surfaceHeight = surfaceHeight,
+            visibleLeft = activeRect.left,
+            visibleTop = activeRect.top,
+            visibleRight = activeRect.right,
+            visibleBottom = activeRect.bottom
+        )
     }
 
     override fun onClick(x: Float, y: Float) {
@@ -289,8 +318,10 @@ class WeatherCarSurfaceCallback(
         virtualDisplay = null
 
         visibleArea = null
+        stableArea = null
         surfaceWidth = 0
         surfaceHeight = 0
+        carSurfaceInsetsFlow.value = CarSurfaceInsets()
     }
 
     private fun dispatchGestureUpIfActive() {

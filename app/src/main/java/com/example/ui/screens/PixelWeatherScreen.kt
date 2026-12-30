@@ -125,6 +125,7 @@ fun PixelWeatherMobileScreen(
     isLandscapeForced: Boolean = false,
     showModeToggleButton: Boolean = true,
     isInputFocusActive: Boolean = false,
+    safeContentPadding: PaddingValues = PaddingValues(0.dp),
     onFocusClick: (AutoFocusZone, Int) -> Unit = { _, _ -> }
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -236,6 +237,7 @@ fun PixelWeatherMobileScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .displayCutoutPadding()
+                .padding(safeContentPadding)
         ) {
             // Unified top bar — identical on phone and Android Auto landscape
             Row(
@@ -431,11 +433,123 @@ fun PixelWeatherMobileScreen(
                 }
                 else -> {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                        val isLandscape = isLandscapeForced || maxWidth >= 600.dp
-                        val isCompactHeight = isLandscape && maxHeight < 480.dp
+                        val paneWidth = maxWidth
+                        val isSplitCompact = maxHeight < 340.dp || (paneWidth < 460.dp && maxHeight < 520.dp)
+                        val isTwoColumnLandscape = !isSplitCompact && (isLandscapeForced || (paneWidth >= 560.dp && maxHeight >= 340.dp))
+                        val isCompactHeight = isTwoColumnLandscape && maxHeight < 480.dp
+                        val isNarrowSplit = isTwoColumnLandscape && paneWidth < 740.dp
 
-                        if (isLandscape) {
-                            // Exact same Pixel Weather phone UI adapted to 2-column landscape for Android Auto
+                        if (isSplitCompact) {
+                            // Android Auto Coolwalk Split View compact card / mini pane
+                            val compactListState = rememberLazyListState()
+                            LaunchedEffect(activeFocus.zone, activeFocus.contentIndex, isInputFocusActive) {
+                                if (isInputFocusActive && activeFocus.zone == AutoFocusZone.CONTENT) {
+                                    compactListState.animateScrollToItem(activeFocus.contentIndex.coerceIn(0, 3))
+                                }
+                            }
+
+                            LazyColumn(
+                                state = compactListState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                item {
+                                    FocusableSectionContainer(
+                                        focused = contentFocused(0),
+                                        focusAccent = focusAccent,
+                                        shape = ExpressiveShapes.CardOuter
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(if (contentFocused(0)) 6.dp else 0.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            PixelWeatherHeroSection(
+                                                snapshot = snapshot,
+                                                uiState = uiState,
+                                                palette = palette,
+                                                isDark = isDark,
+                                                tempFontSize = if (paneWidth < 360.dp) 58.sp else 68.sp,
+                                                tempLineHeight = if (paneWidth < 360.dp) 54.sp else 64.sp,
+                                                haloSize = if (paneWidth < 360.dp) 74.dp else 86.dp,
+                                                iconSize = if (paneWidth < 360.dp) 56.dp else 64.dp,
+                                                onOpenCities = {
+                                                    onFocusClick(AutoFocusZone.CONTENT, 0)
+                                                    onOpenModal(ActiveModal.CITIES)
+                                                }
+                                            )
+                                            DrivingAdvisoryBanner(
+                                                advisory = snapshot.drivingAdvisory,
+                                                containerColor = palette.cardColor,
+                                                borderColor = palette.cardBorder
+                                            )
+                                        }
+                                    }
+                                }
+
+                                item {
+                                    FocusableSectionContainer(
+                                        focused = contentFocused(1),
+                                        focusAccent = focusAccent,
+                                        shape = ExpressiveShapes.ClusterTop
+                                    ) {
+                                        HourlyForecastCard(
+                                            hourly = snapshot.hourly,
+                                            tempUnit = uiState.preferences.tempUnit,
+                                            containerColor = palette.cardColor,
+                                            borderColor = palette.cardBorder
+                                        )
+                                    }
+                                }
+
+                                item {
+                                    FocusableSectionContainer(
+                                        focused = contentFocused(2),
+                                        focusAccent = focusAccent,
+                                        shape = ExpressiveShapes.ClusterBottom
+                                    ) {
+                                        DailyForecastCard(
+                                            daily = snapshot.daily,
+                                            currentTempC = snapshot.currentTempC,
+                                            tempUnit = uiState.preferences.tempUnit,
+                                            containerColor = palette.cardColor,
+                                            borderColor = palette.cardBorder
+                                        )
+                                    }
+                                }
+
+                                item {
+                                    FocusableSectionContainer(
+                                        focused = contentFocused(3),
+                                        focusAccent = focusAccent,
+                                        shape = ExpressiveShapes.CardStandard
+                                    ) {
+                                        BentoMetricsGrid(
+                                            snapshot = snapshot,
+                                            windUnit = uiState.preferences.windUnit,
+                                            containerColor = palette.cardColor,
+                                            borderColor = palette.cardBorder
+                                        )
+                                    }
+                                }
+
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp, bottom = 12.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = secondaryInk.copy(alpha = 0.85f)
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (isTwoColumnLandscape) {
+                            // Full-screen Android Auto or wide Coolwalk Split View (2 columns)
                             val rightListState = rememberLazyListState()
                             LaunchedEffect(activeFocus.zone, activeFocus.contentIndex, isInputFocusActive) {
                                 if (isInputFocusActive && activeFocus.zone == AutoFocusZone.CONTENT && activeFocus.contentIndex >= 1) {
@@ -443,21 +557,44 @@ fun PixelWeatherMobileScreen(
                                 }
                             }
 
+                            val colSpacing = if (isNarrowSplit) 10.dp else 16.dp
+                            val sidePadding = if (isNarrowSplit) 12.dp else 16.dp
+                            val heroTempSize = when {
+                                isNarrowSplit -> 86.sp
+                                isCompactHeight -> 104.sp
+                                else -> 118.sp
+                            }
+                            val heroLineHeight = when {
+                                isNarrowSplit -> 80.sp
+                                isCompactHeight -> 96.sp
+                                else -> 108.sp
+                            }
+                            val heroHalo = when {
+                                isNarrowSplit -> 100.dp
+                                isCompactHeight -> 122.dp
+                                else -> 138.dp
+                            }
+                            val heroIcon = when {
+                                isNarrowSplit -> 76.dp
+                                isCompactHeight -> 92.dp
+                                else -> 104.dp
+                            }
+
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    .padding(horizontal = sidePadding),
+                                horizontalArrangement = Arrangement.spacedBy(colSpacing)
                             ) {
                                 // Left column: Hero weather summary + Driving advisory
                                 Column(
                                     modifier = Modifier
-                                        .weight(0.44f)
+                                        .weight(if (isNarrowSplit) 0.42f else 0.44f)
                                         .fillMaxHeight()
                                         .verticalScroll(rememberScrollState())
                                         .navigationBarsPadding()
                                         .padding(bottom = 18.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    verticalArrangement = Arrangement.spacedBy(if (isNarrowSplit) 8.dp else 12.dp)
                                 ) {
                                     FocusableSectionContainer(
                                         focused = contentFocused(0),
@@ -466,17 +603,17 @@ fun PixelWeatherMobileScreen(
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(if (contentFocused(0)) 8.dp else 0.dp),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                            verticalArrangement = Arrangement.spacedBy(if (isNarrowSplit) 8.dp else 12.dp)
                                         ) {
                                             PixelWeatherHeroSection(
                                                 snapshot = snapshot,
                                                 uiState = uiState,
                                                 palette = palette,
                                                 isDark = isDark,
-                                                tempFontSize = if (isCompactHeight) 104.sp else 118.sp,
-                                                tempLineHeight = if (isCompactHeight) 96.sp else 108.sp,
-                                                haloSize = if (isCompactHeight) 122.dp else 138.dp,
-                                                iconSize = if (isCompactHeight) 92.dp else 104.dp,
+                                                tempFontSize = heroTempSize,
+                                                tempLineHeight = heroLineHeight,
+                                                haloSize = heroHalo,
+                                                iconSize = heroIcon,
                                                 onOpenCities = {
                                                     onFocusClick(AutoFocusZone.CONTENT, 0)
                                                     onOpenModal(ActiveModal.CITIES)
