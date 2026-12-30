@@ -117,12 +117,12 @@ fun CitiesManagerScreen(
     val accentBlue = if (isDark) AutoAccentBlue else ExpressiveBlueLight
     val accentBlueContainer = if (isDark) AutoAccentBlueContainer else ExpressiveBlueLightContainer
     val bgBrush = if (isDark) {
-        Brush.verticalGradient(colors = listOf(Color(0xD90A1426), Color(0xCC11203B), Color(0xE0070D1A)))
+        Brush.verticalGradient(colors = listOf(Color(0xFF0A1426), Color(0xFF11203B), Color(0xFF070D1A)))
     } else {
-        Brush.verticalGradient(colors = listOf(Color(0xD4E6F1FF), Color(0xCCF2F7FF), Color(0xD9DCE9FC)))
+        Brush.verticalGradient(colors = listOf(Color(0xFFEAF2FF), Color(0xFFF4F8FF), Color(0xFFE2ECFC)))
     }
-    val surfaceRowBg = if (isDark) Color(0x47162542) else Color(0x99FFFFFF)
-    val surfaceRowBorder = if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.72f)
+    val surfaceRowBg = if (isDark) Color(0xFF182846) else Color(0xFFFFFFFF)
+    val surfaceRowBorder = if (isDark) Color(0xFF2E4366) else Color(0xFFD3E1F5)
 
     Box(
         modifier = Modifier
@@ -211,8 +211,8 @@ fun CitiesManagerScreen(
                 shape = RoundedCornerShape(50),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = if (isDark) Color(0xFF1A263A) else Color.White,
-                    unfocusedContainerColor = if (isDark) Color(0xFF152032) else Color(0xF0FFFFFF),
-                    focusedBorderColor = accentBlue.copy(alpha = 0.7f),
+                    unfocusedContainerColor = if (isDark) Color(0xFF152032) else Color.White,
+                    focusedBorderColor = accentBlue,
                     unfocusedBorderColor = surfaceRowBorder,
                     focusedTextColor = primaryInk,
                     unfocusedTextColor = primaryInk,
@@ -293,7 +293,7 @@ fun CitiesManagerScreen(
                                         modifier = Modifier
                                             .size(36.dp)
                                             .background(
-                                                if (alreadySaved) primaryInk.copy(alpha = 0.12f) else accentBlueContainer,
+                                                if (alreadySaved) (if (isDark) Color(0xFF243758) else Color(0xFFE6EEF9)) else accentBlueContainer,
                                                 CircleShape
                                             ),
                                         contentAlignment = Alignment.Center
@@ -462,7 +462,7 @@ fun CitiesManagerScreen(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .background(
-                                                color = if (isInputDebugEnabled) accentBlueContainer else primaryInk.copy(alpha = 0.08f),
+                                                color = if (isInputDebugEnabled) accentBlueContainer else (if (isDark) Color(0xFF243758) else Color(0xFFE6EEF9)),
                                                 shape = CircleShape
                                             ),
                                         contentAlignment = Alignment.Center
@@ -521,14 +521,14 @@ fun SettingsOverlayScreen(
     val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
     val secondaryInk = if (isDark) OnSkySecondary else OnLightSecondary
     val accentBlue = if (isDark) AutoAccentBlue else ExpressiveBlueLight
-    val accentBlueContainer = if (isDark) AutoAccentBlueContainer.copy(alpha = 0.80f) else ExpressiveBlueLightContainer.copy(alpha = 0.88f)
-    val sheetBg = if (isDark) Color(0xBA0F1B30) else Color(0xCCF4F8FF)
-    val sheetBorder = if (isDark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.80f)
+    val accentBlueContainer = if (isDark) AutoAccentBlueContainer else ExpressiveBlueLightContainer
+    val sheetBg = if (isDark) Color(0xFF0F1B30) else Color(0xFFF4F8FF)
+    val sheetBorder = if (isDark) Color(0xFF2B3E5E) else Color(0xFFD0DFF2)
     val chipColors = FilterChipDefaults.filterChipColors(
         selectedContainerColor = accentBlueContainer,
         selectedLabelColor = accentBlue,
         labelColor = secondaryInk,
-        containerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.55f)
+        containerColor = if (isDark) Color(0xFF1A2944) else Color(0xFFE6EEF9)
     )
 
     Box(
@@ -727,12 +727,12 @@ fun SettingsOverlayScreen(
                 }
 
                 Surface(
-                    color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, sheetBorder.copy(alpha = 0.6f)),
+                    color = if (isDark) Color(0xFF172640) else Color(0xFFE8F0FC),
+                    border = BorderStroke(1.dp, sheetBorder),
                     shape = ExpressiveShapes.CardStandard
                 ) {
                     Text(
-                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Material You translucide, navigation molette rotative, DPAD, volant & Surface Android Auto. Option debug dans le menu Villes.",
+                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Navigation molette rotative, DPAD, volant & Surface Android Auto. Option debug dans le menu Villes.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = secondaryInk,
                         modifier = Modifier.padding(14.dp)
