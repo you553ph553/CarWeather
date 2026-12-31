@@ -1,4 +1,4 @@
-# Météo Auto (v2.0)
+# Météo Auto (v2.2)
 
 Application météo inspirée de **Google Pixel Weather** & **Material You 2027 (M3 Expressive)** pour mobile et **Android Auto** (plein écran & **Split View Coolwalk**), compatible avec les **molettes rotatives** (dont **Skoda Octavia Swing 3**), pavés directionnels (`DPAD`), bouton `BACK` et **commandes au volant**.
 
@@ -8,7 +8,7 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
 .
 ├── .github/workflows/android-release.yml   # Build APK signé OTA + publication GitHub Releases automatique
 ├── app/
-│   ├── build.gradle.kts                    # versionCode = 11, versionName = "2.0", Car App Library 1.7.0
+│   ├── build.gradle.kts                    # versionCode = 13, versionName = "2.2", Car App Library 1.7.0
 │   └── src/
 │       ├── main/
 │       │   ├── AndroidManifest.xml         # Permissions, uses-feature non-touch/rotary, CarAppService
@@ -24,7 +24,7 @@ Application météo inspirée de **Google Pixel Weather** & **Material You 2027 
 │       │       │   └── VehicleMediaSessionManager.kt # MediaSession native pour boutons au volant
 │       │       ├── data/                           # Open-Meteo API, DataStore, GPS FusedLocation
 │       │       └── ui/
-│       │           ├── theme/                      # Material You 2027 (Outfit + DM Sans + Figtree, ExpressiveShapes)
+│       │           ├── theme/                      # Material You 2027 (Google Sans & Google Sans Flex, ExpressiveShapes)
 │       │           ├── components/                 # Icônes animées, fonds météo, cartes glass avec anneau de focus
 │       │           ├── screens/                    # PixelWeatherMobileScreen unifié portrait/paysage (+Debug HUD), Cities & Settings
 │       │           └── viewmodel/                  # WeatherViewModel (navigation rotative + auto-scroll)

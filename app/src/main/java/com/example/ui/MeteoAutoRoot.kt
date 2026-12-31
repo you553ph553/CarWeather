@@ -58,6 +58,30 @@ data class CarSurfaceInsets(
                 bottomPx = (surfaceHeight - clampedBottom).coerceAtLeast(0)
             )
         }
+
+        /**
+         * On Android Auto [androidx.car.app.navigation.model.NavigationTemplate], `visibleArea.top`
+         * reserves the tall auto-hiding top ActionStrip band even when empty/hidden, leaving a huge
+         * wasted sky gap on short car displays (e.g., Skoda Swing 3). Drop `topPx` while preserving
+         * genuine Coolwalk side/bottom split-view margins.
+         */
+        fun fromCarVisibleRect(
+            surfaceWidth: Int,
+            surfaceHeight: Int,
+            visibleLeft: Int,
+            visibleTop: Int,
+            visibleRight: Int,
+            visibleBottom: Int
+        ): CarSurfaceInsets {
+            return fromVisibleRect(
+                surfaceWidth = surfaceWidth,
+                surfaceHeight = surfaceHeight,
+                visibleLeft = visibleLeft,
+                visibleTop = visibleTop,
+                visibleRight = visibleRight,
+                visibleBottom = visibleBottom
+            ).copy(topPx = 0)
+        }
     }
 }
 
@@ -123,6 +147,7 @@ fun MeteoAutoRootContent(
                     isLandscapeForced = uiState.isAutoCockpitMode,
                     showModeToggleButton = !isLandscapeHeadUnit,
                     isInputFocusActive = isLandscapeActive,
+                    isCarHost = isCarSplitViewHost,
                     safeContentPadding = safeContentPadding,
                     onFocusClick = weatherViewModel::setFocusState
                 )

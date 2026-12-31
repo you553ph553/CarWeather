@@ -87,4 +87,21 @@ class WeatherCarTemplateTest {
         )
         org.junit.Assert.assertFalse(empty.hasInsets)
     }
+
+    @Test
+    fun `carSurfaceInsets fromCarVisibleRect drops top actionStrip gap and keeps side margins`() {
+        val insets = com.example.ui.CarSurfaceInsets.fromCarVisibleRect(
+            surfaceWidth = 800,
+            surfaceHeight = 404,
+            visibleLeft = 16,
+            visibleTop = 76,
+            visibleRight = 784,
+            visibleBottom = 396
+        )
+        org.junit.Assert.assertEquals(16, insets.leftPx)
+        org.junit.Assert.assertEquals(0, insets.topPx)
+        org.junit.Assert.assertEquals(16, insets.rightPx)
+        org.junit.Assert.assertEquals(8, insets.bottomPx)
+        org.junit.Assert.assertTrue(insets.hasInsets)
+    }
 }

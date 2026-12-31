@@ -182,7 +182,7 @@ class WeatherCarSurfaceCallback(
             carSurfaceInsetsFlow.value = CarSurfaceInsets()
             return
         }
-        carSurfaceInsetsFlow.value = CarSurfaceInsets.fromVisibleRect(
+        carSurfaceInsetsFlow.value = CarSurfaceInsets.fromCarVisibleRect(
             surfaceWidth = surfaceWidth,
             surfaceHeight = surfaceHeight,
             visibleLeft = activeRect.left,

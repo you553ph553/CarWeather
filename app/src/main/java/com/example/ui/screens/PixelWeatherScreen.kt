@@ -75,7 +75,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -125,6 +124,7 @@ fun PixelWeatherMobileScreen(
     isLandscapeForced: Boolean = false,
     showModeToggleButton: Boolean = true,
     isInputFocusActive: Boolean = false,
+    isCarHost: Boolean = false,
     safeContentPadding: PaddingValues = PaddingValues(0.dp),
     onFocusClick: (AutoFocusZone, Int) -> Unit = { _, _ -> }
 ) {
@@ -235,18 +235,29 @@ fun PixelWeatherMobileScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .displayCutoutPadding()
-                .padding(safeContentPadding)
+                .then(
+                    if (isCarHost) {
+                        Modifier
+                            .padding(safeContentPadding)
+                            .padding(top = 6.dp)
+                    } else {
+                        Modifier
+                            .statusBarsPadding()
+                            .displayCutoutPadding()
+                            .padding(safeContentPadding)
+                    }
+                )
         ) {
-            // Unified top bar — identical on phone and Android Auto landscape
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            // Unified top bar — phone keeps the exact classic bar; Android Auto moves controls
+            // inline at top-left so both columns fill the full height including the former ActionStrip band.
+            if (!isCarHost) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -381,6 +392,112 @@ fun PixelWeatherMobileScreen(
                     }
                 }
             }
+            }
+
+            val inlineCarControls: @Composable () -> Unit = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FocusableHeaderSurface(
+                        shape = CircleShape,
+                        containerColor = pillBg,
+                        defaultBorderColor = pillBorder,
+                        focused = headerFocused(0),
+                        focusAccent = focusAccent
+                    ) {
+                        IconButton(
+                            onClick = {
+                                onFocusClick(AutoFocusZone.HEADER, 0)
+                                onOpenModal(ActiveModal.CITIES)
+                            },
+                            modifier = Modifier.testTag("open_cities_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Menu,
+                                contentDescription = "Gérer les villes enregistrées",
+                                tint = primaryInk,
+                                modifier = Modifier.size(topIconSize)
+                            )
+                        }
+                    }
+                    FocusableHeaderSurface(
+                        shape = ExpressiveShapes.ClusterLeft,
+                        containerColor = pillBg,
+                        defaultBorderColor = pillBorder,
+                        focused = headerFocused(1),
+                        focusAccent = focusAccent
+                    ) {
+                        IconButton(
+                            onClick = {
+                                onFocusClick(AutoFocusZone.HEADER, 1)
+                                onToggleTheme()
+                            },
+                            modifier = Modifier.testTag("mobile_theme_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = if (isDark) "Passer en mode clair" else "Passer en mode sombre",
+                                tint = if (isDark) ExpressiveSunAmber else ExpressiveBlueLight,
+                                modifier = Modifier.size(topIconSize)
+                            )
+                        }
+                    }
+                    FocusableHeaderSurface(
+                        shape = RoundedCornerShape(10.dp),
+                        containerColor = pillBg,
+                        defaultBorderColor = pillBorder,
+                        focused = headerFocused(2),
+                        focusAccent = focusAccent
+                    ) {
+                        IconButton(
+                            onClick = {
+                                onFocusClick(AutoFocusZone.HEADER, 2)
+                                onRefresh()
+                            },
+                            modifier = Modifier.testTag("refresh_weather_button")
+                        ) {
+                            if (uiState.isRefreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = primaryInk,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Actualiser la météo",
+                                    tint = primaryInk,
+                                    modifier = Modifier.size(topIconSize)
+                                )
+                            }
+                        }
+                    }
+                    FocusableHeaderSurface(
+                        shape = ExpressiveShapes.ClusterRight,
+                        containerColor = pillBg,
+                        defaultBorderColor = pillBorder,
+                        focused = headerFocused(3),
+                        focusAccent = focusAccent
+                    ) {
+                        IconButton(
+                            onClick = {
+                                onFocusClick(AutoFocusZone.HEADER, 3)
+                                onOpenModal(ActiveModal.SETTINGS)
+                            },
+                            modifier = Modifier.testTag("open_settings_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = "Paramètres des unités",
+                                tint = primaryInk,
+                                modifier = Modifier.size(topIconSize)
+                            )
+                        }
+                    }
+                }
+            }
 
             when {
                 snapshot == null && uiState.isLoading -> {
@@ -434,9 +551,16 @@ fun PixelWeatherMobileScreen(
                 else -> {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val paneWidth = maxWidth
-                        val isSplitCompact = maxHeight < 340.dp || (paneWidth < 460.dp && maxHeight < 520.dp)
-                        val isTwoColumnLandscape = !isSplitCompact && (isLandscapeForced || (paneWidth >= 560.dp && maxHeight >= 340.dp))
-                        val isCompactHeight = isTwoColumnLandscape && maxHeight < 480.dp
+                        val isSplitCompact = if (isCarHost) {
+                            paneWidth < 500.dp || maxHeight < 240.dp
+                        } else {
+                            maxHeight < 340.dp || (paneWidth < 460.dp && maxHeight < 520.dp)
+                        }
+                        val isTwoColumnLandscape = !isSplitCompact && (
+                            isLandscapeForced ||
+                                (if (isCarHost) paneWidth >= 500.dp && maxHeight >= 240.dp else paneWidth >= 560.dp && maxHeight >= 340.dp)
+                            )
+                        val isCompactHeight = isTwoColumnLandscape && maxHeight < 460.dp
                         val isNarrowSplit = isTwoColumnLandscape && paneWidth < 740.dp
 
                         if (isSplitCompact) {
@@ -454,6 +578,11 @@ fun PixelWeatherMobileScreen(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                if (isCarHost) {
+                                    item {
+                                        inlineCarControls()
+                                    }
+                                }
                                 item {
                                     FocusableSectionContainer(
                                         focused = contentFocused(0),
@@ -557,27 +686,31 @@ fun PixelWeatherMobileScreen(
                                 }
                             }
 
-                            val colSpacing = if (isNarrowSplit) 10.dp else 16.dp
-                            val sidePadding = if (isNarrowSplit) 12.dp else 16.dp
+                            val colSpacing = if (isNarrowSplit) 10.dp else 14.dp
+                            val sidePadding = if (isNarrowSplit) 10.dp else 14.dp
                             val heroTempSize = when {
+                                isCompactHeight && isCarHost -> 84.sp
                                 isNarrowSplit -> 86.sp
-                                isCompactHeight -> 104.sp
-                                else -> 118.sp
+                                isCompactHeight -> 98.sp
+                                else -> 116.sp
                             }
                             val heroLineHeight = when {
+                                isCompactHeight && isCarHost -> 76.sp
                                 isNarrowSplit -> 80.sp
-                                isCompactHeight -> 96.sp
-                                else -> 108.sp
+                                isCompactHeight -> 90.sp
+                                else -> 106.sp
                             }
                             val heroHalo = when {
+                                isCompactHeight && isCarHost -> 100.dp
                                 isNarrowSplit -> 100.dp
-                                isCompactHeight -> 122.dp
-                                else -> 138.dp
+                                isCompactHeight -> 116.dp
+                                else -> 136.dp
                             }
                             val heroIcon = when {
+                                isCompactHeight && isCarHost -> 76.dp
                                 isNarrowSplit -> 76.dp
-                                isCompactHeight -> 92.dp
-                                else -> 104.dp
+                                isCompactHeight -> 88.dp
+                                else -> 102.dp
                             }
 
                             Row(
@@ -586,24 +719,27 @@ fun PixelWeatherMobileScreen(
                                     .padding(horizontal = sidePadding),
                                 horizontalArrangement = Arrangement.spacedBy(colSpacing)
                             ) {
-                                // Left column: Hero weather summary + Driving advisory
+                                // Left column: Inline car controls (on Android Auto) + Hero weather summary + Driving advisory
                                 Column(
                                     modifier = Modifier
                                         .weight(if (isNarrowSplit) 0.42f else 0.44f)
                                         .fillMaxHeight()
                                         .verticalScroll(rememberScrollState())
-                                        .navigationBarsPadding()
-                                        .padding(bottom = 18.dp),
-                                    verticalArrangement = Arrangement.spacedBy(if (isNarrowSplit) 8.dp else 12.dp)
+                                        .then(if (isCarHost) Modifier else Modifier.navigationBarsPadding())
+                                        .padding(bottom = if (isCarHost) 10.dp else 18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(if (isNarrowSplit || isCompactHeight) 6.dp else 12.dp)
                                 ) {
+                                    if (isCarHost) {
+                                        inlineCarControls()
+                                    }
                                     FocusableSectionContainer(
                                         focused = contentFocused(0),
                                         focusAccent = focusAccent,
                                         shape = ExpressiveShapes.CardOuter
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(if (contentFocused(0)) 8.dp else 0.dp),
-                                            verticalArrangement = Arrangement.spacedBy(if (isNarrowSplit) 8.dp else 12.dp)
+                                            modifier = Modifier.padding(if (contentFocused(0)) 6.dp else 0.dp),
+                                            verticalArrangement = Arrangement.spacedBy(if (isNarrowSplit || isCompactHeight) 6.dp else 12.dp)
                                         ) {
                                             PixelWeatherHeroSection(
                                                 snapshot = snapshot,
@@ -649,8 +785,8 @@ fun PixelWeatherMobileScreen(
                                     modifier = Modifier
                                         .weight(0.56f)
                                         .fillMaxHeight(),
-                                    contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    contentPadding = PaddingValues(top = 2.dp, bottom = if (isCarHost) 12.dp else 28.dp),
+                                    verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 8.dp else 10.dp)
                                 ) {
                                     item {
                                         FocusableSectionContainer(
@@ -1070,7 +1206,7 @@ private fun InputDebugOverlayCard(events: List<InputDebugEvent>) {
             Text(
                 text = "DEBUG ENTRÉES VÉHICULE (${events.size})",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = DmSansFontFamily,
                     fontWeight = FontWeight.Bold
                 ),
                 color = ExpressiveCyan
@@ -1078,7 +1214,7 @@ private fun InputDebugOverlayCard(events: List<InputDebugEvent>) {
             if (events.isEmpty()) {
                 Text(
                     text = "Tournez la molette, appuyez DPAD / OK / BACK ou boutons volant…",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = DmSansFontFamily),
                     color = OnSkySecondary
                 )
             } else {
@@ -1086,7 +1222,7 @@ private fun InputDebugOverlayCard(events: List<InputDebugEvent>) {
                     Text(
                         text = "${ev.timeText.takeLast(8)} ${ev.eventType} [${ev.source}] ${ev.code}=${ev.value} → ${ev.mappedCommand}",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = DmSansFontFamily,
                             fontSize = 10.sp,
                             lineHeight = 13.sp
                         ),
