@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -394,11 +395,11 @@ fun PixelWeatherMobileScreen(
             }
             }
 
-            val inlineCarControls: @Composable () -> Unit = {
+            val inlineCarControls: @Composable (cityName: String, isCurrentLocation: Boolean) -> Unit = { cityName, isCurrentLocation ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FocusableHeaderSurface(
                         shape = CircleShape,
@@ -416,83 +417,47 @@ fun PixelWeatherMobileScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Menu,
-                                contentDescription = "Gérer les villes enregistrées",
+                                contentDescription = "Ouvrir le menu et les villes",
                                 tint = primaryInk,
                                 modifier = Modifier.size(topIconSize)
                             )
                         }
                     }
-                    FocusableHeaderSurface(
-                        shape = ExpressiveShapes.ClusterLeft,
-                        containerColor = pillBg,
-                        defaultBorderColor = pillBorder,
-                        focused = headerFocused(1),
-                        focusAccent = focusAccent
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onFocusClick(AutoFocusZone.HEADER, 1)
-                                onToggleTheme()
-                            },
-                            modifier = Modifier.testTag("mobile_theme_toggle_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                contentDescription = if (isDark) "Passer en mode clair" else "Passer en mode sombre",
-                                tint = if (isDark) ExpressiveSunAmber else ExpressiveBlueLight,
-                                modifier = Modifier.size(topIconSize)
-                            )
-                        }
-                    }
-                    FocusableHeaderSurface(
-                        shape = RoundedCornerShape(10.dp),
-                        containerColor = pillBg,
-                        defaultBorderColor = pillBorder,
-                        focused = headerFocused(2),
-                        focusAccent = focusAccent
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onFocusClick(AutoFocusZone.HEADER, 2)
-                                onRefresh()
-                            },
-                            modifier = Modifier.testTag("refresh_weather_button")
-                        ) {
-                            if (uiState.isRefreshing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = primaryInk,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Actualiser la météo",
-                                    tint = primaryInk,
-                                    modifier = Modifier.size(topIconSize)
-                                )
+
+                    Surface(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .weight(1f, fill = false)
+                            .clip(ExpressiveShapes.Pill)
+                            .clickable {
+                                onFocusClick(AutoFocusZone.HEADER, 0)
+                                onOpenModal(ActiveModal.CITIES)
                             }
-                        }
-                    }
-                    FocusableHeaderSurface(
-                        shape = ExpressiveShapes.ClusterRight,
-                        containerColor = pillBg,
-                        defaultBorderColor = pillBorder,
-                        focused = headerFocused(3),
-                        focusAccent = focusAccent
+                            .testTag("car_city_pill_button"),
+                        shape = ExpressiveShapes.Pill,
+                        color = if (isDark) Color(0x2EFFFFFF) else Color(0xA6FFFFFF),
+                        border = BorderStroke(1.dp, if (isDark) Color(0x38FFFFFF) else Color(0x33122A4A))
                     ) {
-                        IconButton(
-                            onClick = {
-                                onFocusClick(AutoFocusZone.HEADER, 3)
-                                onOpenModal(ActiveModal.SETTINGS)
-                            },
-                            modifier = Modifier.testTag("open_settings_button")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = "Paramètres des unités",
-                                tint = primaryInk,
-                                modifier = Modifier.size(topIconSize)
+                                imageVector = if (isCurrentLocation) Icons.Rounded.MyLocation else Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = palette.accentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = cityName,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = primaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -580,7 +545,7 @@ fun PixelWeatherMobileScreen(
                             ) {
                                 if (isCarHost) {
                                     item {
-                                        inlineCarControls()
+                                        inlineCarControls(snapshot.city.name, snapshot.city.isCurrentLocation)
                                     }
                                 }
                                 item {
@@ -602,6 +567,7 @@ fun PixelWeatherMobileScreen(
                                                 tempLineHeight = if (paneWidth < 360.dp) 54.sp else 64.sp,
                                                 haloSize = if (paneWidth < 360.dp) 74.dp else 86.dp,
                                                 iconSize = if (paneWidth < 360.dp) 56.dp else 64.dp,
+                                                showCityPill = !isCarHost,
                                                 onOpenCities = {
                                                     onFocusClick(AutoFocusZone.CONTENT, 0)
                                                     onOpenModal(ActiveModal.CITIES)
@@ -730,7 +696,7 @@ fun PixelWeatherMobileScreen(
                                     verticalArrangement = Arrangement.spacedBy(if (isNarrowSplit || isCompactHeight) 6.dp else 12.dp)
                                 ) {
                                     if (isCarHost) {
-                                        inlineCarControls()
+                                        inlineCarControls(snapshot.city.name, snapshot.city.isCurrentLocation)
                                     }
                                     FocusableSectionContainer(
                                         focused = contentFocused(0),
@@ -750,6 +716,7 @@ fun PixelWeatherMobileScreen(
                                                 tempLineHeight = heroLineHeight,
                                                 haloSize = heroHalo,
                                                 iconSize = heroIcon,
+                                                showCityPill = !isCarHost,
                                                 onOpenCities = {
                                                     onFocusClick(AutoFocusZone.CONTENT, 0)
                                                     onOpenModal(ActiveModal.CITIES)
@@ -971,6 +938,7 @@ private fun PixelWeatherHeroSection(
     tempLineHeight: TextUnit,
     haloSize: Dp,
     iconSize: Dp,
+    showCityPill: Boolean = true,
     onOpenCities: () -> Unit
 ) {
     val primaryInk = palette.textPrimary
@@ -979,41 +947,43 @@ private fun PixelWeatherHeroSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 6.dp)
+            .padding(top = if (showCityPill) 6.dp else 2.dp, bottom = 6.dp)
     ) {
-        Surface(
-            modifier = Modifier
-                .clip(ExpressiveShapes.Pill)
-                .clickable(onClick = onOpenCities),
-            shape = ExpressiveShapes.Pill,
-            color = if (isDark) Color(0x2EFFFFFF) else Color(0xA6FFFFFF),
-            border = BorderStroke(1.dp, if (isDark) Color(0x38FFFFFF) else Color(0x33122A4A))
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+        if (showCityPill) {
+            Surface(
+                modifier = Modifier
+                    .clip(ExpressiveShapes.Pill)
+                    .clickable(onClick = onOpenCities),
+                shape = ExpressiveShapes.Pill,
+                color = if (isDark) Color(0x2EFFFFFF) else Color(0xA6FFFFFF),
+                border = BorderStroke(1.dp, if (isDark) Color(0x38FFFFFF) else Color(0x33122A4A))
             ) {
-                Icon(
-                    imageVector = if (snapshot.city.isCurrentLocation) Icons.Rounded.MyLocation else Icons.Rounded.LocationOn,
-                    contentDescription = null,
-                    tint = palette.accentColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = snapshot.city.name,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = primaryInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = if (snapshot.city.isCurrentLocation) Icons.Rounded.MyLocation else Icons.Rounded.LocationOn,
+                        contentDescription = null,
+                        tint = palette.accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = snapshot.city.name,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = primaryInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp))
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),

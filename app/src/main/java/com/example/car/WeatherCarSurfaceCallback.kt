@@ -39,6 +39,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.R
 import com.example.ui.CarSurfaceInsets
 import com.example.ui.MeteoAutoRootContent
+import com.example.ui.viewmodel.ActiveModal
 import com.example.ui.viewmodel.WeatherViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -282,6 +283,15 @@ class WeatherCarSurfaceCallback(
     fun refreshWeather() {
         runOnMain {
             activeViewModel?.refreshSelectedCity()
+        }
+    }
+
+    /**
+     * Opens the in-app Settings modal on the shared [WeatherViewModel] hosted inside the Presentation.
+     */
+    fun openSettings() {
+        runOnMain {
+            activeViewModel?.openModal(ActiveModal.SETTINGS)
         }
     }
 

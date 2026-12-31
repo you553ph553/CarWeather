@@ -3,6 +3,8 @@ package com.example.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -173,8 +175,8 @@ fun MeteoAutoRootContent(
 
                 AnimatedVisibility(
                     visible = uiState.activeModal == ActiveModal.CITIES,
-                    enter = fadeIn(),
-                    exit = fadeOut()
+                    enter = if (isCarSplitViewHost) fadeIn() + slideInHorizontally { -it / 2 } else fadeIn(),
+                    exit = if (isCarSplitViewHost) fadeOut() + slideOutHorizontally { -it / 2 } else fadeOut()
                 ) {
                     Box(
                         modifier = Modifier
@@ -206,7 +208,12 @@ fun MeteoAutoRootContent(
                                 }
                             },
                             onToggleInputDebug = weatherViewModel::toggleInputDebug,
-                            onClose = weatherViewModel::closeModal
+                            onClose = weatherViewModel::closeModal,
+                            isCarSideMenu = isCarSplitViewHost,
+                            isRefreshing = uiState.isRefreshing,
+                            onRefresh = weatherViewModel::refreshSelectedCity,
+                            onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
+                            onOpenSettings = { weatherViewModel.openModal(ActiveModal.SETTINGS) }
                         )
                     }
                 }

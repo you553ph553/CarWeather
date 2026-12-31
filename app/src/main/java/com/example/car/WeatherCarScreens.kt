@@ -6,10 +6,13 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import com.example.R
 
 /**
  * Full-screen Android Auto [NavigationTemplate] host that attaches [WeatherCarSurfaceCallback]
@@ -54,11 +57,26 @@ class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     override fun onGetTemplate(): Template {
-        // NavigationTemplate requires at least 1 action in setActionStrip().
-        // Use standard Action.BACK so Android Auto does not show a duplicate refresh button
-        // alongside the app's own Compose refresh control.
+        // NavigationTemplate requires at least 1 action in setActionStrip() and rejects custom
+        // background colors. Replace Action.BACK with a single Settings gear icon that opens
+        // the app's Settings overlay; the host auto-hides this strip after inactivity.
+        val settingsAction = runCatching {
+            val icon = CarIcon.Builder(
+                IconCompat.createWithResource(carContext, R.drawable.ic_car_settings)
+            ).build()
+            Action.Builder()
+                .setIcon(icon)
+                .setOnClickListener { surfaceCallback.openSettings() }
+                .build()
+        }.getOrElse {
+            Action.Builder()
+                .setTitle("Réglages")
+                .setOnClickListener { surfaceCallback.openSettings() }
+                .build()
+        }
+
         val actionStrip = ActionStrip.Builder()
-            .addAction(Action.BACK)
+            .addAction(settingsAction)
             .build()
 
         val mapActionStrip = ActionStrip.Builder()

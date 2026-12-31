@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,15 +12,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,10 +41,14 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Download
@@ -93,6 +101,7 @@ import com.example.ui.theme.AutoSurfaceCard
 import com.example.ui.theme.ExpressiveBlueLight
 import com.example.ui.theme.ExpressiveBlueLightContainer
 import com.example.ui.theme.ExpressiveShapes
+import com.example.ui.theme.ExpressiveSunAmber
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.OnLightPrimary
 import com.example.ui.theme.OnLightSecondary
@@ -126,7 +135,12 @@ fun CitiesManagerScreen(
     onRemoveCity: (String) -> Unit,
     onUseGps: () -> Unit,
     onToggleInputDebug: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    isCarSideMenu: Boolean = false,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
+    onToggleTheme: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     BackHandler(onBack = onClose)
 
@@ -144,22 +158,25 @@ fun CitiesManagerScreen(
     val surfaceRowBg = if (isDark) Color(0xFF182846) else Color(0xFFFFFFFF)
     val surfaceRowBorder = if (isDark) Color(0xFF2E4366) else Color(0xFFD3E1F5)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bgBrush)
-    ) {
+    val drawerContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
+                .then(
+                    if (isCarSideMenu) {
+                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    } else {
+                        Modifier
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp)
+                    }
+                )
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = if (isCarSideMenu) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -169,15 +186,15 @@ fun CitiesManagerScreen(
                         modifier = Modifier.testTag("cities_back_button")
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Retour",
+                            imageVector = if (isCarSideMenu) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = if (isCarSideMenu) "Fermer le menu" else "Retour",
                             tint = primaryInk
                         )
                     }
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Lieux enregistrés",
-                        style = MaterialTheme.typography.headlineMedium.copy(
+                        text = if (isCarSideMenu) "Menu & Lieux" else "Lieux enregistrés",
+                        style = (if (isCarSideMenu) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium).copy(
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.SemiBold
                         ),
@@ -201,6 +218,122 @@ fun CitiesManagerScreen(
                             contentDescription = "Utiliser ma position actuelle",
                             tint = accentBlue
                         )
+                    }
+                }
+            }
+
+            if (isCarSideMenu) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Refresh quick action
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .clip(ExpressiveShapes.CardStandard)
+                            .clickable(onClick = onRefresh)
+                            .testTag("car_menu_refresh_button"),
+                        shape = ExpressiveShapes.CardStandard,
+                        color = surfaceRowBg,
+                        border = BorderStroke(1.dp, surfaceRowBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                        ) {
+                            if (isRefreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = accentBlue,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Actualiser la météo",
+                                    tint = primaryInk,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Text(
+                                text = "Actualiser",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = primaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // Theme quick action
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .clip(ExpressiveShapes.CardStandard)
+                            .clickable(onClick = onToggleTheme)
+                            .testTag("car_menu_theme_button"),
+                        shape = ExpressiveShapes.CardStandard,
+                        color = surfaceRowBg,
+                        border = BorderStroke(1.dp, surfaceRowBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                        ) {
+                            Icon(
+                                imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = if (isDark) "Passer en mode clair" else "Passer en mode sombre",
+                                tint = if (isDark) ExpressiveSunAmber else ExpressiveBlueLight,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = if (isDark) "Clair" else "Sombre",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = primaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // Settings (gear / nut icon) quick action
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .clip(ExpressiveShapes.CardStandard)
+                            .clickable(onClick = onOpenSettings)
+                            .testTag("car_menu_settings_button"),
+                        shape = ExpressiveShapes.CardStandard,
+                        color = accentBlueContainer,
+                        border = BorderStroke(1.dp, accentBlue.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Ouvrir les réglages",
+                                tint = accentBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Réglages",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = accentBlue,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -518,6 +651,50 @@ fun CitiesManagerScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (isCarSideMenu) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.48f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClose
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp)
+                    .background(bgBrush)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+            ) {
+                drawerContent()
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(1.dp)
+                        .background(surfaceRowBorder)
+                )
+            }
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgBrush)
+        ) {
+            drawerContent()
         }
     }
 }
