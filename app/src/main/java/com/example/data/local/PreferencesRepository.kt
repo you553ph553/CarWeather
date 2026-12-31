@@ -38,6 +38,7 @@ class PreferencesRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DISPLAY_SCALE = stringPreferencesKey("display_scale")
         val GITHUB_REPO = stringPreferencesKey("github_repo")
+        val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
     }
 
     val preferencesFlow: Flow<WeatherPreferences> = context.weatherDataStore.data.map { prefs ->
@@ -81,7 +82,8 @@ class PreferencesRepository(private val context: Context) {
             windUnit = windUnit,
             themeMode = themeMode,
             displayScale = displayScale,
-            githubRepo = prefs[Keys.GITHUB_REPO].orEmpty()
+            githubRepo = prefs[Keys.GITHUB_REPO].orEmpty(),
+            lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG].orEmpty()
         )
     }
 
@@ -126,6 +128,12 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setGithubRepo(repo: String) {
         context.weatherDataStore.edit { prefs ->
             prefs[Keys.GITHUB_REPO] = repo.trim()
+        }
+    }
+
+    suspend fun setLastNotifiedUpdateTag(tag: String) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] = tag.trim()
         }
     }
 }

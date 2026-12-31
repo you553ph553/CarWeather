@@ -1,6 +1,9 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -12,10 +15,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.remote.UpdateNotificationHelper
 import com.example.input.VehicleInputNormalizer
 import com.example.input.VehicleMediaSessionManager
 import com.example.ui.MeteoAutoRootContent
@@ -45,9 +51,25 @@ class MainActivity : ComponentActivity() {
             )
         }
         mediaSessionManager.start("Météo Auto", "En direct")
+        handleUpdateIntent(intent)
 
         setContent {
             val uiState by weatherViewModel.uiState.collectAsStateWithLifecycle()
+
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { /* Gracefully continues even if notifications are denied */ }
+
+            LaunchedEffect(Unit) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
 
             val locationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -83,6 +105,21 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleUpdateIntent(intent)
+    }
+
+    private fun handleUpdateIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_UPDATE_MODAL, false) == true) {
+            val autoInstall = intent.getBooleanExtra(UpdateNotificationHelper.EXTRA_AUTO_INSTALL_UPDATE, false)
+            intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_UPDATE_MODAL)
+            intent.removeExtra(UpdateNotificationHelper.EXTRA_AUTO_INSTALL_UPDATE)
+            weatherViewModel.handleUpdateNotificationIntent(autoInstall = autoInstall)
         }
     }
 

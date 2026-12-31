@@ -20,8 +20,27 @@ import com.example.data.model.ThemeMode
 import com.example.ui.screens.CitiesManagerScreen
 import com.example.ui.screens.PixelWeatherMobileScreen
 import com.example.ui.screens.SettingsOverlayScreen
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import com.example.ui.theme.ExpressiveBlue
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.ActiveModal
+import com.example.ui.viewmodel.AppUpdateUiState
 import com.example.ui.viewmodel.WeatherViewModel
 
 /**
@@ -212,14 +231,63 @@ fun MeteoAutoRootContent(
                             displayScale = uiState.preferences.displayScale,
                             githubRepo = uiState.preferences.githubRepo,
                             appUpdateState = uiState.appUpdateState,
+                            updateDownloadState = uiState.updateDownloadState,
                             onSetTempUnit = weatherViewModel::setTempUnit,
                             onSetWindUnit = weatherViewModel::setWindUnit,
                             onSetThemeMode = weatherViewModel::setThemeMode,
                             onSetDisplayScale = weatherViewModel::setDisplayScale,
                             onSetGithubRepo = weatherViewModel::setGithubRepo,
-                            onCheckForUpdate = weatherViewModel::checkForAppUpdate,
+                            onCheckForUpdate = { repo -> weatherViewModel.checkForAppUpdate(repo, isAutoCheck = false) },
+                            onDownloadAndInstallUpdate = weatherViewModel::downloadAndInstallUpdate,
+                            onRetryInstallApk = weatherViewModel::retryInstallDownloadedApk,
                             onClose = weatherViewModel::closeModal
                         )
+                    }
+                }
+
+                // Discreet clickable banner shown whenever a newer GitHub Release is detected
+                val availableUpdate = uiState.appUpdateState as? AppUpdateUiState.Available
+                AnimatedVisibility(
+                    visible = availableUpdate != null && uiState.activeModal == ActiveModal.NONE,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .then(
+                            if (carSurfaceInsets.hasInsets) Modifier.padding(safeContentPadding)
+                            else Modifier.navigationBarsPadding()
+                        )
+                        .padding(bottom = 18.dp, start = 16.dp, end = 16.dp)
+                ) {
+                    if (availableUpdate != null) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xF00B2545),
+                            border = BorderStroke(1.5.dp, ExpressiveBlue),
+                            modifier = Modifier
+                                .clickable {
+                                    weatherViewModel.handleUpdateNotificationIntent(autoInstall = false)
+                                }
+                                .testTag("available_update_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SystemUpdate,
+                                    contentDescription = null,
+                                    tint = ExpressiveBlue,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Mise à jour ${availableUpdate.release.tagName} disponible • Installer",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = Color.White
+                                )
+                            }
+                        }
                     }
                 }
             }

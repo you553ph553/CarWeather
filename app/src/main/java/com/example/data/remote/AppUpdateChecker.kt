@@ -25,8 +25,8 @@ sealed interface UpdateCheckResult {
 }
 
 /**
- * Checks GitHub Releases via the public REST API without requesting prohibited package
- * installation permissions (`REQUEST_INSTALL_PACKAGES` / `PackageInstaller`).
+ * Checks GitHub Releases via the public REST API to detect newer versions for update
+ * notifications and direct in-app APK updates.
  */
 class AppUpdateChecker(
     private val client: OkHttpClient = OkHttpClient.Builder()

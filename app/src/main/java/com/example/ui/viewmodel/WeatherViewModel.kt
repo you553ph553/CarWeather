@@ -15,7 +15,11 @@ import com.example.data.model.WeatherSnapshot
 import com.example.data.model.WindUnit
 import com.example.data.remote.AppReleaseInfo
 import com.example.data.remote.AppUpdateChecker
+import com.example.data.remote.AppUpdateInstaller
+import com.example.data.remote.InstallLaunchResult
 import com.example.data.remote.UpdateCheckResult
+import com.example.data.remote.UpdateDownloadState
+import com.example.data.remote.UpdateNotificationHelper
 import com.example.data.repository.WeatherRepository
 import com.example.input.InputDebugEvent
 import com.example.input.VehicleCommand
@@ -88,7 +92,8 @@ data class WeatherUiState(
     val searchResults: List<SavedCity> = emptyList(),
     val isSearching: Boolean = false,
     val statusMessage: String? = null,
-    val appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle
+    val appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
+    val updateDownloadState: UpdateDownloadState = UpdateDownloadState.Idle
 ) {
     val selectedCity: SavedCity
         get() = preferences.savedCities.find { it.id == preferences.selectedCityId }
@@ -103,17 +108,27 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     private val repository = WeatherRepository.getInstance(application)
     private val locationHelper = LocationHelper(application)
     private val updateChecker = AppUpdateChecker()
+    private val updateInstaller = AppUpdateInstaller(application)
+    private val updateNotificationHelper = UpdateNotificationHelper(application)
 
     private val _uiState = MutableStateFlow(WeatherUiState())
     val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
 
     private var searchJob: Job? = null
+    private var updateDownloadJob: Job? = null
+    private var hasAutoCheckedUpdate: Boolean = false
+    private var pendingAutoInstallFromNotification: Boolean = false
 
     init {
+        updateNotificationHelper.ensureChannel()
         viewModelScope.launch {
             repository.preferencesFlow.collect { prefs ->
                 _uiState.update { state ->
                     state.copy(preferences = prefs)
+                }
+                if (!hasAutoCheckedUpdate && prefs.githubRepo.isNotBlank()) {
+                    hasAutoCheckedUpdate = true
+                    checkForAppUpdate(prefs.githubRepo, isAutoCheck = true)
                 }
                 val activeCity = prefs.savedCities.find { it.id == prefs.selectedCityId }
                     ?: prefs.savedCities.first()
@@ -302,30 +317,120 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun setGithubRepo(repo: String) {
         viewModelScope.launch {
             repository.preferencesRepository.setGithubRepo(repo)
-            _uiState.update { it.copy(appUpdateState = AppUpdateUiState.Idle) }
+            _uiState.update {
+                it.copy(
+                    appUpdateState = AppUpdateUiState.Idle,
+                    updateDownloadState = UpdateDownloadState.Idle
+                )
+            }
         }
     }
 
-    fun checkForAppUpdate(repoOverride: String? = null) {
+    fun checkForAppUpdate(repoOverride: String? = null, isAutoCheck: Boolean = false) {
         val rawRepo = (repoOverride ?: _uiState.value.preferences.githubRepo).trim()
+        if (rawRepo.isBlank() && isAutoCheck) return
         viewModelScope.launch {
             if (repoOverride != null && repoOverride.trim() != _uiState.value.preferences.githubRepo) {
                 repository.preferencesRepository.setGithubRepo(rawRepo)
             }
-            _uiState.update { it.copy(appUpdateState = AppUpdateUiState.Checking) }
+            if (!isAutoCheck) {
+                _uiState.update { it.copy(appUpdateState = AppUpdateUiState.Checking) }
+            }
             val result = updateChecker.checkLatestRelease(
                 repoInput = rawRepo,
                 currentVersion = BuildConfig.VERSION_NAME
             )
-            val nextState = when (result) {
-                is UpdateCheckResult.UpToDate -> AppUpdateUiState.UpToDate(
-                    currentVersion = result.currentVersion,
-                    latestTag = result.latestTag
-                )
-                is UpdateCheckResult.UpdateAvailable -> AppUpdateUiState.Available(result.release)
-                is UpdateCheckResult.Error -> AppUpdateUiState.Error(result.message)
+            when (result) {
+                is UpdateCheckResult.UpToDate -> {
+                    if (!isAutoCheck) {
+                        _uiState.update {
+                            it.copy(
+                                appUpdateState = AppUpdateUiState.UpToDate(
+                                    currentVersion = result.currentVersion,
+                                    latestTag = result.latestTag
+                                )
+                            )
+                        }
+                    }
+                }
+                is UpdateCheckResult.UpdateAvailable -> {
+                    val release = result.release
+                    _uiState.update {
+                        it.copy(appUpdateState = AppUpdateUiState.Available(release))
+                    }
+                    // Notify once per higher release version
+                    if (release.tagName != _uiState.value.preferences.lastNotifiedUpdateTag) {
+                        repository.preferencesRepository.setLastNotifiedUpdateTag(release.tagName)
+                        updateNotificationHelper.showUpdateNotification(release)
+                    }
+                    if (pendingAutoInstallFromNotification) {
+                        pendingAutoInstallFromNotification = false
+                        downloadAndInstallUpdate(release)
+                    }
+                }
+                is UpdateCheckResult.Error -> {
+                    if (!isAutoCheck) {
+                        _uiState.update { it.copy(appUpdateState = AppUpdateUiState.Error(result.message)) }
+                    }
+                }
             }
-            _uiState.update { it.copy(appUpdateState = nextState) }
+        }
+    }
+
+    fun handleUpdateNotificationIntent(autoInstall: Boolean) {
+        _uiState.update { it.copy(activeModal = ActiveModal.SETTINGS) }
+        val currentState = _uiState.value.appUpdateState
+        if (currentState is AppUpdateUiState.Available && autoInstall) {
+            downloadAndInstallUpdate(currentState.release)
+        } else if (autoInstall && _uiState.value.preferences.githubRepo.isNotBlank()) {
+            pendingAutoInstallFromNotification = true
+            checkForAppUpdate(_uiState.value.preferences.githubRepo, isAutoCheck = false)
+        }
+    }
+
+    fun downloadAndInstallUpdate(release: AppReleaseInfo) {
+        val apkUrl = release.apkDownloadUrl
+        if (apkUrl.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(updateDownloadState = UpdateDownloadState.Error("Aucun fichier APK trouvé sur cette release."))
+            }
+            return
+        }
+        updateDownloadJob?.cancel()
+        updateDownloadJob = viewModelScope.launch {
+            updateInstaller.downloadApk(apkUrl, release.tagName).collect { dlState ->
+                _uiState.update { it.copy(updateDownloadState = dlState) }
+                if (dlState is UpdateDownloadState.ReadyToInstall) {
+                    triggerInstaller(dlState)
+                }
+            }
+        }
+    }
+
+    fun retryInstallDownloadedApk() {
+        val dlState = _uiState.value.updateDownloadState
+        if (dlState is UpdateDownloadState.ReadyToInstall) {
+            triggerInstaller(dlState)
+        }
+    }
+
+    private fun triggerInstaller(state: UpdateDownloadState.ReadyToInstall) {
+        when (updateInstaller.launchApkInstaller(state.apkFile)) {
+            InstallLaunchResult.LAUNCHED -> {
+                _uiState.update {
+                    it.copy(statusMessage = "Installation de ${state.tagName} lancée…")
+                }
+            }
+            InstallLaunchResult.NEEDS_UNKNOWN_SOURCES_PERMISSION -> {
+                _uiState.update {
+                    it.copy(statusMessage = "Autorisez l'installation depuis cette source puis appuyez sur Installer")
+                }
+            }
+            InstallLaunchResult.FAILED -> {
+                _uiState.update {
+                    it.copy(updateDownloadState = UpdateDownloadState.Error("Impossible d'ouvrir l'installateur Android."))
+                }
+            }
         }
     }
 

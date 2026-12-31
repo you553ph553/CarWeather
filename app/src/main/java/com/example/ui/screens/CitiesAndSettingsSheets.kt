@@ -43,6 +43,8 @@ import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +52,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -102,6 +105,8 @@ import com.example.ui.theme.ScallopedCookieShape
 import com.example.ui.theme.StatusOptimal
 import com.example.ui.theme.StatusWarning
 import com.example.ui.theme.toPalette
+import com.example.data.remote.AppReleaseInfo
+import com.example.data.remote.UpdateDownloadState
 import com.example.ui.viewmodel.AppUpdateUiState
 
 @Composable
@@ -526,12 +531,15 @@ fun SettingsOverlayScreen(
     displayScale: DisplayScale,
     githubRepo: String = "",
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
+    updateDownloadState: UpdateDownloadState = UpdateDownloadState.Idle,
     onSetTempUnit: (TemperatureUnit) -> Unit,
     onSetWindUnit: (WindUnit) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetDisplayScale: (DisplayScale) -> Unit,
     onSetGithubRepo: (String) -> Unit = {},
     onCheckForUpdate: (String?) -> Unit = {},
+    onDownloadAndInstallUpdate: (AppReleaseInfo) -> Unit = {},
+    onRetryInstallApk: () -> Unit = {},
     onClose: () -> Unit
 ) {
     BackHandler(onBack = onClose)
@@ -871,31 +879,124 @@ fun SettingsOverlayScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        Button(
-                                            onClick = {
-                                                val target = release.preferredOpenUrl
-                                                if (target.isNotBlank()) {
-                                                    runCatching {
-                                                        context.startActivity(
-                                                            Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
-                                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                            }
+                                        when (updateDownloadState) {
+                                            is UpdateDownloadState.Downloading -> {
+                                                val mbDone = updateDownloadState.downloadedBytes / (1024f * 1024f)
+                                                val mbTotal = updateDownloadState.totalBytes / (1024f * 1024f)
+                                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    if (updateDownloadState.totalBytes > 0L) {
+                                                        LinearProgressIndicator(
+                                                            progress = { updateDownloadState.progressPercent / 100f },
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            color = accentBlue
+                                                        )
+                                                        Text(
+                                                            text = "Téléchargement : ${updateDownloadState.progressPercent}% (${String.format("%.1f", mbDone)} / ${String.format("%.1f", mbTotal)} Mo)",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = secondaryInk
+                                                        )
+                                                    } else {
+                                                        LinearProgressIndicator(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            color = accentBlue
+                                                        )
+                                                        Text(
+                                                            text = "Téléchargement en cours… (${String.format("%.1f", mbDone)} Mo)",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = secondaryInk
                                                         )
                                                     }
                                                 }
-                                            },
-                                            shape = ExpressiveShapes.Pill,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .testTag("download_update_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.OpenInBrowser,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Ouvrir la mise à jour ${release.tagName}")
+                                            }
+                                            is UpdateDownloadState.ReadyToInstall -> {
+                                                Button(
+                                                    onClick = onRetryInstallApk,
+                                                    shape = ExpressiveShapes.Pill,
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = if (isDark) StatusOptimal else Color(0xFF0B6E43),
+                                                        contentColor = if (isDark) Color(0xFF042616) else Color.White
+                                                    ),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("install_apk_button")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.InstallMobile,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text("Installer ${updateDownloadState.tagName} maintenant")
+                                                }
+                                            }
+                                            is UpdateDownloadState.Error -> {
+                                                Text(
+                                                    text = updateDownloadState.message,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (isDark) StatusWarning else Color(0xFFB3261E)
+                                                )
+                                                Button(
+                                                    onClick = { onDownloadAndInstallUpdate(release) },
+                                                    shape = ExpressiveShapes.Pill,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("download_update_button")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Download,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text("Réessayer le téléchargement")
+                                                }
+                                            }
+                                            UpdateDownloadState.Idle -> {
+                                                if (release.apkDownloadUrl != null) {
+                                                    Button(
+                                                        onClick = { onDownloadAndInstallUpdate(release) },
+                                                        shape = ExpressiveShapes.Pill,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .testTag("download_update_button")
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Download,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Text("Télécharger & installer ${release.tagName}")
+                                                    }
+                                                } else {
+                                                    Button(
+                                                        onClick = {
+                                                            val target = release.preferredOpenUrl
+                                                            if (target.isNotBlank()) {
+                                                                runCatching {
+                                                                    context.startActivity(
+                                                                        Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
+                                                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                                        }
+                                                                    )
+                                                                }
+                                                            }
+                                                        },
+                                                        shape = ExpressiveShapes.Pill,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .testTag("download_update_button")
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.OpenInBrowser,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Text("Ouvrir la release ${release.tagName}")
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
