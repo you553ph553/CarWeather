@@ -300,7 +300,7 @@ data class WeatherPreferences(
     val windUnit: WindUnit,
     val themeMode: ThemeMode = ThemeMode.DARK,
     val displayScale: DisplayScale = DisplayScale.NORMAL,
-    val githubRepo: String = "",
+    val githubRepo: String = "you553ph553/CarWeather",
     val lastNotifiedUpdateTag: String = ""
 )
 

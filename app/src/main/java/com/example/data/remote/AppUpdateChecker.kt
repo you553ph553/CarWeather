@@ -36,13 +36,11 @@ class AppUpdateChecker(
 ) {
 
     suspend fun checkLatestRelease(
-        repoInput: String,
+        repoInput: String = DEFAULT_GITHUB_REPO,
         currentVersion: String
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
-        val slug = normalizeRepoSlug(repoInput)
-            ?: return@withContext UpdateCheckResult.Error(
-                "Indiquez un dépôt GitHub valide (ex. utilisateur/meteo-auto)."
-            )
+        val effectiveInput = repoInput.trim().ifEmpty { DEFAULT_GITHUB_REPO }
+        val slug = normalizeRepoSlug(effectiveInput) ?: DEFAULT_GITHUB_REPO
 
         val apiUrl = "https://api.github.com/repos/$slug/releases/latest"
         val request = Request.Builder()
@@ -125,6 +123,7 @@ class AppUpdateChecker(
     }
 
     companion object {
+        const val DEFAULT_GITHUB_REPO = "you553ph553/CarWeather"
         private val REPO_SLUG_REGEX = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
         /**

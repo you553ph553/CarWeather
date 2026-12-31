@@ -82,7 +82,8 @@ class PreferencesRepository(private val context: Context) {
             windUnit = windUnit,
             themeMode = themeMode,
             displayScale = displayScale,
-            githubRepo = prefs[Keys.GITHUB_REPO].orEmpty(),
+            githubRepo = prefs[Keys.GITHUB_REPO]?.takeIf { it.isNotBlank() }
+                ?: com.example.data.remote.AppUpdateChecker.DEFAULT_GITHUB_REPO,
             lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG].orEmpty()
         )
     }

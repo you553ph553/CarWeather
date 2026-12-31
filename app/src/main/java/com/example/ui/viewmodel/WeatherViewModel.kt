@@ -126,9 +126,12 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.update { state ->
                     state.copy(preferences = prefs)
                 }
-                if (!hasAutoCheckedUpdate && prefs.githubRepo.isNotBlank()) {
+                if (!hasAutoCheckedUpdate) {
                     hasAutoCheckedUpdate = true
-                    checkForAppUpdate(prefs.githubRepo, isAutoCheck = true)
+                    checkForAppUpdate(
+                        prefs.githubRepo.ifBlank { AppUpdateChecker.DEFAULT_GITHUB_REPO },
+                        isAutoCheck = true
+                    )
                 }
                 val activeCity = prefs.savedCities.find { it.id == prefs.selectedCityId }
                     ?: prefs.savedCities.first()
@@ -327,8 +330,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun checkForAppUpdate(repoOverride: String? = null, isAutoCheck: Boolean = false) {
-        val rawRepo = (repoOverride ?: _uiState.value.preferences.githubRepo).trim()
-        if (rawRepo.isBlank() && isAutoCheck) return
+        val rawRepo = (repoOverride ?: _uiState.value.preferences.githubRepo)
+            .trim()
+            .ifBlank { AppUpdateChecker.DEFAULT_GITHUB_REPO }
         viewModelScope.launch {
             if (repoOverride != null && repoOverride.trim() != _uiState.value.preferences.githubRepo) {
                 repository.preferencesRepository.setGithubRepo(rawRepo)
@@ -382,9 +386,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val currentState = _uiState.value.appUpdateState
         if (currentState is AppUpdateUiState.Available && autoInstall) {
             downloadAndInstallUpdate(currentState.release)
-        } else if (autoInstall && _uiState.value.preferences.githubRepo.isNotBlank()) {
+        } else if (autoInstall) {
             pendingAutoInstallFromNotification = true
-            checkForAppUpdate(_uiState.value.preferences.githubRepo, isAutoCheck = false)
+            checkForAppUpdate(AppUpdateChecker.DEFAULT_GITHUB_REPO, isAutoCheck = false)
         }
     }
 

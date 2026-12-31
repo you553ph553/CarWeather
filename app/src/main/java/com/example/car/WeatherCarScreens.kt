@@ -6,14 +6,10 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
-import androidx.car.app.model.CarColor
-import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
-import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import com.example.R
 
 /**
  * Full-screen Android Auto [NavigationTemplate] host that attaches [WeatherCarSurfaceCallback]
@@ -58,35 +54,19 @@ class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     override fun onGetTemplate(): Template {
-        val refreshIcon = runCatching {
-            CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_refresh))
-                .setTint(CarColor.DEFAULT)
-                .build()
-        }.getOrNull()
-
-        val actionStripBuilder = ActionStrip.Builder()
-        if (refreshIcon != null) {
-            actionStripBuilder.addAction(
-                Action.Builder()
-                    .setIcon(refreshIcon)
-                    .setOnClickListener { surfaceCallback.refreshWeather() }
-                    .build()
-            )
-        } else {
-            actionStripBuilder.addAction(
-                Action.Builder()
-                    .setTitle("Actualiser")
-                    .setOnClickListener { surfaceCallback.refreshWeather() }
-                    .build()
-            )
-        }
+        // NavigationTemplate requires at least 1 action in setActionStrip().
+        // Use standard Action.BACK so Android Auto does not show a duplicate refresh button
+        // alongside the app's own Compose refresh control.
+        val actionStrip = ActionStrip.Builder()
+            .addAction(Action.BACK)
+            .build()
 
         val mapActionStrip = ActionStrip.Builder()
             .addAction(Action.PAN)
             .build()
 
         return NavigationTemplate.Builder()
-            .setActionStrip(actionStripBuilder.build())
+            .setActionStrip(actionStrip)
             .setMapActionStrip(mapActionStrip)
             .setPanModeListener { isInPanMode ->
                 surfaceCallback.setPanMode(isInPanMode)

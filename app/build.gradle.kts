@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.meteoauto.vkpqzx"
     minSdk = 24
     targetSdk = 37
-    versionCode = 16
-    versionName = "2.5"
+    versionCode = 18
+    versionName = "2.7"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

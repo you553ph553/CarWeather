@@ -544,12 +544,6 @@ fun SettingsOverlayScreen(
 ) {
     BackHandler(onBack = onClose)
     val context = LocalContext.current
-    var repoDraft by remember { mutableStateOf(githubRepo) }
-    LaunchedEffect(githubRepo) {
-        if (repoDraft.isBlank() && githubRepo.isNotBlank()) {
-            repoDraft = githubRepo
-        }
-    }
 
     val isDark = LocalIsDarkTheme.current
     val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
@@ -796,32 +790,8 @@ fun SettingsOverlayScreen(
                             }
                         }
 
-                        OutlinedTextField(
-                            value = repoDraft,
-                            onValueChange = {
-                                repoDraft = it
-                                onSetGithubRepo(it)
-                            },
-                            label = { Text("Dépôt GitHub (utilisateur/depot)") },
-                            placeholder = { Text("ex. mon-compte/meteo-auto") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = if (isDark) Color(0xFF101C32) else Color.White,
-                                unfocusedContainerColor = if (isDark) Color(0xFF101C32) else Color.White,
-                                focusedBorderColor = accentBlue,
-                                unfocusedBorderColor = sheetBorder,
-                                focusedTextColor = primaryInk,
-                                unfocusedTextColor = primaryInk,
-                                cursorColor = accentBlue
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("update_repo_input")
-                        )
-
                         Button(
-                            onClick = { onCheckForUpdate(repoDraft) },
+                            onClick = { onCheckForUpdate(null) },
                             enabled = appUpdateState !is AppUpdateUiState.Checking,
                             shape = ExpressiveShapes.Pill,
                             colors = ButtonDefaults.buttonColors(
@@ -1010,7 +980,7 @@ fun SettingsOverlayScreen(
                             }
                             else -> {
                                 Text(
-                                    text = "Vérifie la dernière release GitHub signée avec la même clé OTA (sans désinstaller).",
+                                    text = "Mises à jour directes depuis GitHub (you553ph553/CarWeather) — installation sans désinstaller.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = secondaryInk
                                 )

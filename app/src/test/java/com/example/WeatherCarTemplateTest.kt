@@ -19,14 +19,9 @@ import org.robolectric.annotation.Config
 class WeatherCarTemplateTest {
 
     @Test
-    fun `navigationTemplate with refresh actionStrip and Action_PAN builds cleanly`() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val refreshIcon = CarIcon.Builder(
-            IconCompat.createWithResource(context, R.drawable.ic_car_refresh)
-        ).setTint(CarColor.DEFAULT).build()
-
+    fun `navigationTemplate with Action_BACK and Action_PAN builds cleanly`() {
         val actionStrip = ActionStrip.Builder()
-            .addAction(Action.Builder().setIcon(refreshIcon).setOnClickListener {}.build())
+            .addAction(Action.BACK)
             .build()
 
         val mapActionStrip = ActionStrip.Builder()
@@ -45,7 +40,7 @@ class WeatherCarTemplateTest {
     @Test
     fun `navigationTemplate fallback text actionStrip builds cleanly`() {
         val actionStrip = ActionStrip.Builder()
-            .addAction(Action.Builder().setTitle("Actualiser").setOnClickListener {}.build())
+            .addAction(Action.Builder().setTitle("Retour").setOnClickListener {}.build())
             .build()
 
         val mapActionStrip = ActionStrip.Builder()
