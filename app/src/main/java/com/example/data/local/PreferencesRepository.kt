@@ -37,6 +37,7 @@ class PreferencesRepository(private val context: Context) {
         val WIND_UNIT = stringPreferencesKey("wind_unit")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DISPLAY_SCALE = stringPreferencesKey("display_scale")
+        val GITHUB_REPO = stringPreferencesKey("github_repo")
     }
 
     val preferencesFlow: Flow<WeatherPreferences> = context.weatherDataStore.data.map { prefs ->
@@ -79,7 +80,8 @@ class PreferencesRepository(private val context: Context) {
             tempUnit = tempUnit,
             windUnit = windUnit,
             themeMode = themeMode,
-            displayScale = displayScale
+            displayScale = displayScale,
+            githubRepo = prefs[Keys.GITHUB_REPO].orEmpty()
         )
     }
 
@@ -118,6 +120,12 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setDisplayScale(scale: DisplayScale) {
         context.weatherDataStore.edit { prefs ->
             prefs[Keys.DISPLAY_SCALE] = scale.name
+        }
+    }
+
+    suspend fun setGithubRepo(repo: String) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[Keys.GITHUB_REPO] = repo.trim()
         }
     }
 }

@@ -299,7 +299,8 @@ data class WeatherPreferences(
     val tempUnit: TemperatureUnit,
     val windUnit: WindUnit,
     val themeMode: ThemeMode = ThemeMode.DARK,
-    val displayScale: DisplayScale = DisplayScale.NORMAL
+    val displayScale: DisplayScale = DisplayScale.NORMAL,
+    val githubRepo: String = ""
 )
 
 object DefaultCities {

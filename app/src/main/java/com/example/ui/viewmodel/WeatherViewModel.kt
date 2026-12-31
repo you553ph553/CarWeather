@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.location.LocationHelper
 import com.example.data.model.DefaultCities
 import com.example.data.model.DisplayScale
@@ -12,6 +13,9 @@ import com.example.data.model.ThemeMode
 import com.example.data.model.WeatherPreferences
 import com.example.data.model.WeatherSnapshot
 import com.example.data.model.WindUnit
+import com.example.data.remote.AppReleaseInfo
+import com.example.data.remote.AppUpdateChecker
+import com.example.data.remote.UpdateCheckResult
 import com.example.data.repository.WeatherRepository
 import com.example.input.InputDebugEvent
 import com.example.input.VehicleCommand
@@ -54,6 +58,14 @@ data class AutoFocusState(
     val contentIndex: Int = 0
 )
 
+sealed interface AppUpdateUiState {
+    data object Idle : AppUpdateUiState
+    data object Checking : AppUpdateUiState
+    data class UpToDate(val currentVersion: String, val latestTag: String) : AppUpdateUiState
+    data class Available(val release: AppReleaseInfo) : AppUpdateUiState
+    data class Error(val message: String) : AppUpdateUiState
+}
+
 data class WeatherUiState(
     val preferences: WeatherPreferences = WeatherPreferences(
         savedCities = DefaultCities.all,
@@ -75,7 +87,8 @@ data class WeatherUiState(
     val searchQuery: String = "",
     val searchResults: List<SavedCity> = emptyList(),
     val isSearching: Boolean = false,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle
 ) {
     val selectedCity: SavedCity
         get() = preferences.savedCities.find { it.id == preferences.selectedCityId }
@@ -89,6 +102,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     private val repository = WeatherRepository.getInstance(application)
     private val locationHelper = LocationHelper(application)
+    private val updateChecker = AppUpdateChecker()
 
     private val _uiState = MutableStateFlow(WeatherUiState())
     val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
@@ -283,6 +297,36 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     fun setDisplayScale(scale: DisplayScale) {
         viewModelScope.launch { repository.preferencesRepository.setDisplayScale(scale) }
+    }
+
+    fun setGithubRepo(repo: String) {
+        viewModelScope.launch {
+            repository.preferencesRepository.setGithubRepo(repo)
+            _uiState.update { it.copy(appUpdateState = AppUpdateUiState.Idle) }
+        }
+    }
+
+    fun checkForAppUpdate(repoOverride: String? = null) {
+        val rawRepo = (repoOverride ?: _uiState.value.preferences.githubRepo).trim()
+        viewModelScope.launch {
+            if (repoOverride != null && repoOverride.trim() != _uiState.value.preferences.githubRepo) {
+                repository.preferencesRepository.setGithubRepo(rawRepo)
+            }
+            _uiState.update { it.copy(appUpdateState = AppUpdateUiState.Checking) }
+            val result = updateChecker.checkLatestRelease(
+                repoInput = rawRepo,
+                currentVersion = BuildConfig.VERSION_NAME
+            )
+            val nextState = when (result) {
+                is UpdateCheckResult.UpToDate -> AppUpdateUiState.UpToDate(
+                    currentVersion = result.currentVersion,
+                    latestTag = result.latestTag
+                )
+                is UpdateCheckResult.UpdateAvailable -> AppUpdateUiState.Available(result.release)
+                is UpdateCheckResult.Error -> AppUpdateUiState.Error(result.message)
+            }
+            _uiState.update { it.copy(appUpdateState = nextState) }
+        }
     }
 
     fun toggleThemeMode(currentlyDark: Boolean) {

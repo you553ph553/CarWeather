@@ -210,10 +210,14 @@ fun MeteoAutoRootContent(
                             windUnit = uiState.preferences.windUnit,
                             themeMode = uiState.preferences.themeMode,
                             displayScale = uiState.preferences.displayScale,
+                            githubRepo = uiState.preferences.githubRepo,
+                            appUpdateState = uiState.appUpdateState,
                             onSetTempUnit = weatherViewModel::setTempUnit,
                             onSetWindUnit = weatherViewModel::setWindUnit,
                             onSetThemeMode = weatherViewModel::setThemeMode,
                             onSetDisplayScale = weatherViewModel::setDisplayScale,
+                            onSetGithubRepo = weatherViewModel::setGithubRepo,
+                            onCheckForUpdate = weatherViewModel::checkForAppUpdate,
                             onClose = weatherViewModel::closeModal
                         )
                     }

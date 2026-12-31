@@ -29,6 +29,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -39,6 +41,10 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -51,6 +57,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,7 +99,10 @@ import com.example.ui.theme.OnSkySecondary
 import com.example.ui.theme.OnSkyTertiary
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.ScallopedCookieShape
+import com.example.ui.theme.StatusOptimal
+import com.example.ui.theme.StatusWarning
 import com.example.ui.theme.toPalette
+import com.example.ui.viewmodel.AppUpdateUiState
 
 @Composable
 fun CitiesManagerScreen(
@@ -509,13 +524,24 @@ fun SettingsOverlayScreen(
     windUnit: WindUnit,
     themeMode: ThemeMode,
     displayScale: DisplayScale,
+    githubRepo: String = "",
+    appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onSetTempUnit: (TemperatureUnit) -> Unit,
     onSetWindUnit: (WindUnit) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetDisplayScale: (DisplayScale) -> Unit,
+    onSetGithubRepo: (String) -> Unit = {},
+    onCheckForUpdate: (String?) -> Unit = {},
     onClose: () -> Unit
 ) {
     BackHandler(onBack = onClose)
+    val context = LocalContext.current
+    var repoDraft by remember { mutableStateOf(githubRepo) }
+    LaunchedEffect(githubRepo) {
+        if (repoDraft.isBlank() && githubRepo.isNotBlank()) {
+            repoDraft = githubRepo
+        }
+    }
 
     val isDark = LocalIsDarkTheme.current
     val primaryInk = if (isDark) OnSkyPrimary else OnLightPrimary
@@ -729,14 +755,167 @@ fun SettingsOverlayScreen(
                 Surface(
                     color = if (isDark) Color(0xFF172640) else Color(0xFFE8F0FC),
                     border = BorderStroke(1.dp, sheetBorder),
-                    shape = ExpressiveShapes.CardStandard
+                    shape = ExpressiveShapes.CardStandard,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Navigation molette rotative, DPAD, volant & Surface Android Auto. Option debug dans le menu Villes.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = secondaryInk,
-                        modifier = Modifier.padding(14.dp)
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = null,
+                                tint = accentBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Mises à jour de l'application",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = primaryInk
+                                )
+                                Text(
+                                    text = "Version installée : v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = secondaryInk
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = repoDraft,
+                            onValueChange = {
+                                repoDraft = it
+                                onSetGithubRepo(it)
+                            },
+                            label = { Text("Dépôt GitHub (utilisateur/depot)") },
+                            placeholder = { Text("ex. mon-compte/meteo-auto") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = if (isDark) Color(0xFF101C32) else Color.White,
+                                unfocusedContainerColor = if (isDark) Color(0xFF101C32) else Color.White,
+                                focusedBorderColor = accentBlue,
+                                unfocusedBorderColor = sheetBorder,
+                                focusedTextColor = primaryInk,
+                                unfocusedTextColor = primaryInk,
+                                cursorColor = accentBlue
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("update_repo_input")
+                        )
+
+                        Button(
+                            onClick = { onCheckForUpdate(repoDraft) },
+                            enabled = appUpdateState !is AppUpdateUiState.Checking,
+                            shape = ExpressiveShapes.Pill,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accentBlue,
+                                contentColor = if (isDark) Color(0xFF062552) else Color.White
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("check_update_button")
+                        ) {
+                            if (appUpdateState is AppUpdateUiState.Checking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = if (isDark) Color(0xFF062552) else Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Vérification…")
+                            } else {
+                                Text("Vérifier les mises à jour")
+                            }
+                        }
+
+                        when (appUpdateState) {
+                            is AppUpdateUiState.UpToDate -> {
+                                Text(
+                                    text = "À jour (${appUpdateState.latestTag}).",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (isDark) StatusOptimal else Color(0xFF0B6E43)
+                                )
+                            }
+                            is AppUpdateUiState.Available -> {
+                                val release = appUpdateState.release
+                                Surface(
+                                    color = if (isDark) Color(0xFF10243E) else Color.White,
+                                    border = BorderStroke(1.dp, accentBlue),
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "Nouvelle version disponible : ${release.tagName}",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = accentBlue
+                                        )
+                                        if (release.releaseNotes.isNotBlank()) {
+                                            Text(
+                                                text = release.releaseNotes,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = secondaryInk,
+                                                maxLines = 4,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Button(
+                                            onClick = {
+                                                val target = release.preferredOpenUrl
+                                                if (target.isNotBlank()) {
+                                                    runCatching {
+                                                        context.startActivity(
+                                                            Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
+                                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            shape = ExpressiveShapes.Pill,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("download_update_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.OpenInBrowser,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Ouvrir la mise à jour ${release.tagName}")
+                                        }
+                                    }
+                                }
+                            }
+                            is AppUpdateUiState.Error -> {
+                                Text(
+                                    text = appUpdateState.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isDark) StatusWarning else Color(0xFFB3261E)
+                                )
+                            }
+                            else -> {
+                                Text(
+                                    text = "Vérifie la dernière release GitHub signée avec la même clé OTA (sans désinstaller).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = secondaryInk
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
