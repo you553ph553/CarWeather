@@ -239,7 +239,7 @@ fun PixelWeatherMobileScreen(
                     if (isCarHost) {
                         Modifier
                             .padding(safeContentPadding)
-                            .padding(top = 6.dp)
+                            .padding(top = 20.dp)
                     } else {
                         Modifier
                             .statusBarsPadding()
