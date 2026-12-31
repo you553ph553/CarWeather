@@ -34,7 +34,8 @@ import kotlinx.coroutines.launch
 enum class ActiveModal {
     NONE,
     CITIES,
-    SETTINGS
+    SETTINGS,
+    CONTACT
 }
 
 enum class AutoNavTab {

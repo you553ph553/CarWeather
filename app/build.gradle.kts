@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.meteoauto.vkpqzx"
     minSdk = 24
     targetSdk = 37
-    versionCode = 19
-    versionName = "2.8"
+    versionCode = 20
+    versionName = "2.9"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -127,6 +127,7 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.play.services.location)
   implementation(libs.retrofit)
+  implementation(libs.zxing.core)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)

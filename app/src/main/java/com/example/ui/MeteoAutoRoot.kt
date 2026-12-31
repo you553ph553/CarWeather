@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.ThemeMode
 import com.example.ui.screens.CitiesManagerScreen
+import com.example.ui.screens.DeveloperContactScreen
 import com.example.ui.screens.PixelWeatherMobileScreen
 import com.example.ui.screens.SettingsOverlayScreen
 import androidx.compose.foundation.BorderStroke
@@ -247,6 +248,28 @@ fun MeteoAutoRootContent(
                             onCheckForUpdate = { repo -> weatherViewModel.checkForAppUpdate(repo, isAutoCheck = false) },
                             onDownloadAndInstallUpdate = weatherViewModel::downloadAndInstallUpdate,
                             onRetryInstallApk = weatherViewModel::retryInstallDownloadedApk,
+                            onOpenContact = { weatherViewModel.openModal(ActiveModal.CONTACT) },
+                            isCarHost = isCarSplitViewHost,
+                            onClose = weatherViewModel::closeModal
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = uiState.activeModal == ActiveModal.CONTACT,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (carSurfaceInsets.hasInsets) Modifier.padding(safeContentPadding)
+                                else Modifier
+                            )
+                    ) {
+                        DeveloperContactScreen(
+                            isCarHost = isCarSplitViewHost,
                             onClose = weatherViewModel::closeModal
                         )
                     }

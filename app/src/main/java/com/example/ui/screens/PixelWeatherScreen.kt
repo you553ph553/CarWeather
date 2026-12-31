@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,6 +60,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -629,18 +631,14 @@ fun PixelWeatherMobileScreen(
                                 }
 
                                 item {
-                                    Box(
+                                    VersionFooterWithInfo(
+                                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo",
+                                        color = secondaryInk.copy(alpha = 0.85f),
+                                        onOpenInfo = { onOpenModal(ActiveModal.CONTACT) },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 4.dp, bottom = 12.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = secondaryInk.copy(alpha = 0.85f)
-                                        )
-                                    }
+                                            .padding(top = 2.dp, bottom = 10.dp)
+                                    )
                                 }
                             }
                         } else if (isTwoColumnLandscape) {
@@ -730,20 +728,12 @@ fun PixelWeatherMobileScreen(
                                         }
                                     }
 
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 2.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo (${WeatherFormatters.formatTimeOnly(snapshot.localTimeIso)})",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = secondaryInk.copy(alpha = 0.85f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                    VersionFooterWithInfo(
+                                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo (${WeatherFormatters.formatTimeOnly(snapshot.localTimeIso)})",
+                                        color = secondaryInk.copy(alpha = 0.85f),
+                                        onOpenInfo = { onOpenModal(ActiveModal.CONTACT) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                 }
 
                                 // Right column: Hourly forecast + 10-day forecast + Full Bento metrics grid
@@ -869,19 +859,15 @@ fun PixelWeatherMobileScreen(
                                 }
 
                                 item {
-                                    Box(
+                                    VersionFooterWithInfo(
+                                        text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo (${WeatherFormatters.formatTimeOnly(snapshot.localTimeIso)})",
+                                        color = secondaryInk.copy(alpha = 0.85f),
+                                        onOpenInfo = { onOpenModal(ActiveModal.CONTACT) },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .navigationBarsPadding()
-                                            .padding(top = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "Météo Auto v${BuildConfig.VERSION_NAME} • Open-Meteo (${WeatherFormatters.formatTimeOnly(snapshot.localTimeIso)})",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = secondaryInk.copy(alpha = 0.85f)
-                                        )
-                                    }
+                                            .padding(top = 4.dp)
+                                    )
                                 }
                             }
                         }
@@ -924,6 +910,44 @@ fun PixelWeatherMobileScreen(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun VersionFooterWithInfo(
+    text: String,
+    color: Color,
+    onOpenInfo: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .clickable(onClick = onOpenInfo)
+                .testTag("open_info_button"),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = "Contacter le développeur",
+                tint = color,
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }
