@@ -57,26 +57,27 @@ class WeatherCarHomeScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     override fun onGetTemplate(): Template {
-        // NavigationTemplate requires at least 1 action in setActionStrip() and rejects custom
-        // background colors. Replace Action.BACK with a single Settings gear icon that opens
-        // the app's Settings overlay; the host auto-hides this strip after inactivity.
-        val settingsAction = runCatching {
+        // NavigationTemplate enforces a non-empty setActionStrip() at runtime
+        // ("Action strip for this template must be set"). Remove the Settings gear icon
+        // now that the app exposes a single unified gear menu, and keep a single Refresh action
+        // which auto-hides after inactivity and no longer duplicates the main top bar.
+        val refreshAction = runCatching {
             val icon = CarIcon.Builder(
-                IconCompat.createWithResource(carContext, R.drawable.ic_car_settings)
+                IconCompat.createWithResource(carContext, R.drawable.ic_car_refresh)
             ).build()
             Action.Builder()
                 .setIcon(icon)
-                .setOnClickListener { surfaceCallback.openSettings() }
+                .setOnClickListener { surfaceCallback.refreshWeather() }
                 .build()
         }.getOrElse {
             Action.Builder()
-                .setTitle("Réglages")
-                .setOnClickListener { surfaceCallback.openSettings() }
+                .setTitle("Actualiser")
+                .setOnClickListener { surfaceCallback.refreshWeather() }
                 .build()
         }
 
         val actionStrip = ActionStrip.Builder()
-            .addAction(settingsAction)
+            .addAction(refreshAction)
             .build()
 
         val mapActionStrip = ActionStrip.Builder()

@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.ThemeMode
-import com.example.ui.screens.CitiesManagerScreen
 import com.example.ui.screens.DeveloperContactScreen
 import com.example.ui.screens.PixelWeatherMobileScreen
 import com.example.ui.screens.SettingsOverlayScreen
@@ -175,54 +174,9 @@ fun MeteoAutoRootContent(
                 )
 
                 AnimatedVisibility(
-                    visible = uiState.activeModal == ActiveModal.CITIES,
-                    enter = if (isCarSplitViewHost) fadeIn() + slideInHorizontally { -it / 2 } else fadeIn(),
-                    exit = if (isCarSplitViewHost) fadeOut() + slideOutHorizontally { -it / 2 } else fadeOut()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (carSurfaceInsets.hasInsets) Modifier.padding(safeContentPadding)
-                                else Modifier
-                            )
-                    ) {
-                        CitiesManagerScreen(
-                            savedCities = uiState.preferences.savedCities,
-                            selectedCityId = uiState.preferences.selectedCityId,
-                            snapshots = uiState.snapshots,
-                            tempUnit = uiState.preferences.tempUnit,
-                            searchQuery = uiState.searchQuery,
-                            searchResults = uiState.searchResults,
-                            isSearching = uiState.isSearching,
-                            isLocatingGps = uiState.isLocatingGps,
-                            isInputDebugEnabled = uiState.isInputDebugEnabled,
-                            onSearchQueryChange = weatherViewModel::onSearchQueryChanged,
-                            onSelectCity = weatherViewModel::selectCity,
-                            onAddCity = weatherViewModel::addCity,
-                            onRemoveCity = weatherViewModel::removeCity,
-                            onUseGps = {
-                                if (weatherViewModel.hasLocationPermission()) {
-                                    weatherViewModel.fetchCurrentGpsLocation()
-                                } else {
-                                    onRequestLocationPermission()
-                                }
-                            },
-                            onToggleInputDebug = weatherViewModel::toggleInputDebug,
-                            onClose = weatherViewModel::closeModal,
-                            isCarSideMenu = isCarSplitViewHost,
-                            isRefreshing = uiState.isRefreshing,
-                            onRefresh = weatherViewModel::refreshSelectedCity,
-                            onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
-                            onOpenSettings = { weatherViewModel.openModal(ActiveModal.SETTINGS) }
-                        )
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = uiState.activeModal == ActiveModal.SETTINGS,
-                    enter = fadeIn(),
-                    exit = fadeOut()
+                    visible = uiState.activeModal == ActiveModal.SETTINGS || uiState.activeModal == ActiveModal.CITIES,
+                    enter = fadeIn() + slideInHorizontally { -it / 2 },
+                    exit = fadeOut() + slideOutHorizontally { -it / 2 }
                 ) {
                     Box(
                         modifier = Modifier
@@ -237,9 +191,33 @@ fun MeteoAutoRootContent(
                             windUnit = uiState.preferences.windUnit,
                             themeMode = uiState.preferences.themeMode,
                             displayScale = uiState.preferences.displayScale,
+                            savedCities = uiState.preferences.savedCities,
+                            selectedCityId = uiState.preferences.selectedCityId,
+                            selectedCityName = uiState.selectedCity.name,
+                            snapshots = uiState.snapshots,
+                            searchQuery = uiState.searchQuery,
+                            searchResults = uiState.searchResults,
+                            isSearching = uiState.isSearching,
+                            isLocatingGps = uiState.isLocatingGps,
+                            isRefreshing = uiState.isRefreshing,
+                            isInputDebugEnabled = uiState.isInputDebugEnabled,
                             githubRepo = uiState.preferences.githubRepo,
                             appUpdateState = uiState.appUpdateState,
                             updateDownloadState = uiState.updateDownloadState,
+                            startInCityPicker = uiState.activeModal == ActiveModal.CITIES,
+                            onSearchQueryChange = weatherViewModel::onSearchQueryChanged,
+                            onSelectCity = weatherViewModel::selectCity,
+                            onAddCity = weatherViewModel::addCity,
+                            onRemoveCity = weatherViewModel::removeCity,
+                            onUseGps = {
+                                if (weatherViewModel.hasLocationPermission()) {
+                                    weatherViewModel.fetchCurrentGpsLocation()
+                                } else {
+                                    onRequestLocationPermission()
+                                }
+                            },
+                            onRefresh = weatherViewModel::refreshSelectedCity,
+                            onToggleInputDebug = weatherViewModel::toggleInputDebug,
                             onSetTempUnit = weatherViewModel::setTempUnit,
                             onSetWindUnit = weatherViewModel::setWindUnit,
                             onSetThemeMode = weatherViewModel::setThemeMode,

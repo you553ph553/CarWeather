@@ -46,11 +46,10 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -275,13 +274,13 @@ fun PixelWeatherMobileScreen(
                         IconButton(
                             onClick = {
                                 onFocusClick(AutoFocusZone.HEADER, 0)
-                                onOpenModal(ActiveModal.CITIES)
+                                onOpenModal(ActiveModal.SETTINGS)
                             },
-                            modifier = Modifier.testTag("open_cities_button")
+                            modifier = Modifier.testTag("open_settings_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Menu,
-                                contentDescription = "Gérer les villes enregistrées",
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Ouvrir les réglages",
                                 tint = primaryInk,
                                 modifier = Modifier.size(topIconSize)
                             )
@@ -320,29 +319,7 @@ fun PixelWeatherMobileScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FocusableHeaderSurface(
-                        shape = ExpressiveShapes.ClusterLeft,
-                        containerColor = pillBg,
-                        defaultBorderColor = pillBorder,
-                        focused = headerFocused(1),
-                        focusAccent = focusAccent
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onFocusClick(AutoFocusZone.HEADER, 1)
-                                onToggleTheme()
-                            },
-                            modifier = Modifier.testTag("mobile_theme_toggle_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                contentDescription = if (isDark) "Passer en mode clair" else "Passer en mode sombre",
-                                tint = if (isDark) ExpressiveSunAmber else ExpressiveBlueLight,
-                                modifier = Modifier.size(topIconSize)
-                            )
-                        }
-                    }
-                    FocusableHeaderSurface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = CircleShape,
                         containerColor = pillBg,
                         defaultBorderColor = pillBorder,
                         focused = headerFocused(2),
@@ -371,28 +348,6 @@ fun PixelWeatherMobileScreen(
                             }
                         }
                     }
-                    FocusableHeaderSurface(
-                        shape = ExpressiveShapes.ClusterRight,
-                        containerColor = pillBg,
-                        defaultBorderColor = pillBorder,
-                        focused = headerFocused(3),
-                        focusAccent = focusAccent
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onFocusClick(AutoFocusZone.HEADER, 3)
-                                onOpenModal(ActiveModal.SETTINGS)
-                            },
-                            modifier = Modifier.testTag("open_settings_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = "Paramètres des unités",
-                                tint = primaryInk,
-                                modifier = Modifier.size(topIconSize)
-                            )
-                        }
-                    }
                 }
             }
             }
@@ -413,13 +368,13 @@ fun PixelWeatherMobileScreen(
                         IconButton(
                             onClick = {
                                 onFocusClick(AutoFocusZone.HEADER, 0)
-                                onOpenModal(ActiveModal.CITIES)
+                                onOpenModal(ActiveModal.SETTINGS)
                             },
-                            modifier = Modifier.testTag("open_cities_button")
+                            modifier = Modifier.testTag("open_settings_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Menu,
-                                contentDescription = "Ouvrir le menu et les villes",
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Ouvrir les réglages",
                                 tint = primaryInk,
                                 modifier = Modifier.size(topIconSize)
                             )

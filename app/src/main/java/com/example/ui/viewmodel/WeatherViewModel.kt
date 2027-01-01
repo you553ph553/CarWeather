@@ -684,7 +684,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         when (f.zone) {
             AutoFocusZone.HEADER, AutoFocusZone.SIDEBAR -> {
                 when (f.headerIndex) {
-                    0 -> openModal(ActiveModal.CITIES)
+                    0 -> openModal(ActiveModal.SETTINGS)
                     1 -> toggleThemeMode(isCurrentlyDark)
                     2 -> refreshSelectedCity()
                     3 -> openModal(ActiveModal.SETTINGS)
