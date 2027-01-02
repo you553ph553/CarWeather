@@ -43,4 +43,9 @@
     <string name="no_results_city">Aucune ville trouvée</string>
     <string name="cd_enter_fullscreen">Activer le plein écran</string>
     <string name="cd_exit_fullscreen">Quitter le plein écran</string>
+    <string name="empty_weather_title">Aucune donnée météo</string>
+    <string name="empty_weather_subtitle">Choisissez une ville pour afficher les prévisions en direct.</string>
+    <string name="choose_city_label">Choisir une ville</string>
+    <string name="cd_open_city_picker">Changer de ville, ville actuelle : %1$s</string>
+    <string name="cd_city_indicator">Ville %1$d sur %2$d</string>
 </resources>

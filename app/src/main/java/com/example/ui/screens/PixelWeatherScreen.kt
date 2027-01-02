@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
@@ -12,6 +13,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,12 +58,14 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,7 +84,10 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -118,6 +126,7 @@ import com.example.ui.viewmodel.AutoFocusZone
 import com.example.ui.viewmodel.WeatherUiState
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PixelWeatherMobileScreen(
     uiState: WeatherUiState,
@@ -312,6 +321,7 @@ fun PixelWeatherMobileScreen(
                     if (showModeToggleButton) {
                         Surface(
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .clip(ExpressiveShapes.Pill)
                                 .clickable(onClick = onEnterAutoMode)
                                 .testTag("enter_auto_mode_button"),
@@ -360,7 +370,7 @@ fun PixelWeatherMobileScreen(
                         }
                     }
                 }
-                snapshot == null -> {
+                snapshot == null && uiState.errorMessage != null -> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -372,9 +382,10 @@ fun PixelWeatherMobileScreen(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Text(
-                                text = uiState.errorMessage ?: "Impossible de récupérer la météo.",
+                                text = uiState.errorMessage,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = primaryInk
+                                color = primaryInk,
+                                textAlign = TextAlign.Center
                             )
                             Button(
                                 onClick = onRefresh,
@@ -383,15 +394,79 @@ fun PixelWeatherMobileScreen(
                                     containerColor = if (isDark) Color.White else Color(0xFF0B57D0),
                                     contentColor = if (isDark) Color(0xFF0B2545) else Color.White
                                 ),
-                                modifier = Modifier.testTag("retry_weather_button")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("retry_weather_button")
                             ) {
-                                Text("Réessayer")
+                                Text(stringResource(R.string.retry_label))
+                            }
+                        }
+                    }
+                }
+                snapshot == null -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = palette.accentColor,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.empty_weather_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = primaryInk,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = stringResource(R.string.empty_weather_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = secondaryInk,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Button(
+                                onClick = { onOpenModal(ActiveModal.CITIES) },
+                                shape = ExpressiveShapes.Pill,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isDark) Color.White else Color(0xFF0B57D0),
+                                    contentColor = if (isDark) Color(0xFF0B2545) else Color.White
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("empty_choose_city_button")
+                            ) {
+                                Text(stringResource(R.string.choose_city_label))
                             }
                         }
                     }
                 }
                 else -> {
-                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    PullToRefreshBox(
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = onRefresh,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("weather_pull_to_refresh")
+                    ) {
+                        AnimatedContent(
+                            targetState = snapshot.city.id,
+                            transitionSpec = {
+                                (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 28 }) togetherWith
+                                    fadeOut(tween(150))
+                            },
+                            label = "city_weather_transition",
+                            modifier = Modifier.fillMaxSize()
+                        ) { _ ->
+                            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val paneWidth = maxWidth
                         val isSplitCompact = maxHeight < 340.dp || (paneWidth < 460.dp && maxHeight < 520.dp)
                         val isTwoColumnLandscape = !isSplitCompact && (
@@ -728,15 +803,17 @@ fun PixelWeatherMobileScreen(
                                     )
                                 }
                             }
+                            }
                         }
                     }
                 }
             }
         }
+    }
 
-        // Discreet rotary / D-pad / steering-wheel input debug overlay (toggled from Villes menu)
+        // Discreet rotary / D-pad / steering-wheel input debug overlay (debug builds only)
         AnimatedVisibility(
-            visible = uiState.isInputDebugEnabled,
+            visible = BuildConfig.DEBUG && uiState.isInputDebugEnabled,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -832,10 +909,14 @@ private fun PixelWeatherHeroSection(
             .padding(top = if (showCityPill) 6.dp else 2.dp, bottom = 6.dp)
     ) {
         if (showCityPill) {
+            val openCityCd = stringResource(R.string.cd_open_city_picker, snapshot.city.name)
             Surface(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(ExpressiveShapes.Pill)
-                    .clickable(onClick = onOpenCities),
+                    .clickable(onClick = onOpenCities)
+                    .semantics { contentDescription = openCityCd }
+                    .testTag("open_cities_button"),
                 shape = ExpressiveShapes.Pill,
                 color = if (isDark) Color(0x2EFFFFFF) else Color(0xA6FFFFFF),
                 border = BorderStroke(1.dp, if (isDark) Color(0x38FFFFFF) else Color(0x33122A4A))
@@ -868,7 +949,9 @@ private fun PixelWeatherHeroSection(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -977,8 +1060,15 @@ private fun PixelWeatherHeroSection(
 
         Spacer(Modifier.height(12.dp))
 
+        val selectedIdx = uiState.preferences.savedCities.indexOfFirst {
+            it.id == uiState.preferences.selectedCityId
+        }.coerceAtLeast(0)
+        val totalCities = uiState.preferences.savedCities.size.coerceAtLeast(1)
+        val indicatorCd = stringResource(R.string.cd_city_indicator, selectedIdx + 1, totalCities)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = indicatorCd },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {

@@ -652,37 +652,39 @@ fun SettingsOverlayScreen(
                                     }
                                 }
 
-                                // Rotary / steering-wheel debug switch
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable(onClick = onToggleInputDebug)
-                                        .testTag("cities_debug_row"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.BugReport,
-                                        contentDescription = null,
-                                        tint = rowIconTint,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Text(
-                                        text = "Debug entrées véhicule",
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = OutfitFontFamily,
-                                            fontWeight = FontWeight.Medium
-                                        ),
-                                        color = primaryInk,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Switch(
-                                        checked = isInputDebugEnabled,
-                                        onCheckedChange = { onToggleInputDebug() },
-                                        modifier = Modifier.testTag("cities_debug_switch")
-                                    )
+                                // Rotary / steering-wheel debug switch (debug builds only)
+                                if (BuildConfig.DEBUG) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable(onClick = onToggleInputDebug)
+                                            .testTag("cities_debug_row"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.BugReport,
+                                            contentDescription = null,
+                                            tint = rowIconTint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = "Debug entrées véhicule",
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontFamily = OutfitFontFamily,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            color = primaryInk,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Switch(
+                                            checked = isInputDebugEnabled,
+                                            onCheckedChange = { onToggleInputDebug() },
+                                            modifier = Modifier.testTag("cities_debug_switch")
+                                        )
+                                    }
                                 }
 
                                 // Contact developer row

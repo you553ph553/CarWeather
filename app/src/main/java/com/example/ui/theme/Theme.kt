@@ -1,14 +1,18 @@
 package com.example.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -71,10 +75,18 @@ val PixelWeatherShapes = Shapes(
 @Composable
 fun MyApplicationTheme(
     isDarkTheme: Boolean = true,
+    dynamicColor: Boolean = true,
     displayScale: DisplayScale = DisplayScale.NORMAL,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (isDarkTheme) PixelWeatherDarkColorScheme else PixelWeatherLightColorScheme
+    val context = LocalContext.current
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        isDarkTheme -> PixelWeatherDarkColorScheme
+        else -> PixelWeatherLightColorScheme
+    }
     val baseDensity = LocalDensity.current
     val scaledDensity = Density(
         density = baseDensity.density,

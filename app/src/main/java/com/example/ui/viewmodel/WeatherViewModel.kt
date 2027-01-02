@@ -479,6 +479,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleInputDebug() {
+        if (!BuildConfig.DEBUG) return
         _uiState.update { it.copy(isInputDebugEnabled = !it.isInputDebugEnabled) }
     }
 
@@ -508,6 +509,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun logInputEvent(debugEvent: InputDebugEvent) {
+        if (!BuildConfig.DEBUG) return
         _uiState.update { state ->
             val updated = (listOf(debugEvent) + state.inputDebugLogs).take(8)
             state.copy(inputDebugLogs = updated)

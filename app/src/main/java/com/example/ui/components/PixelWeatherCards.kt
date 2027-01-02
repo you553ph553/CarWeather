@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -212,7 +214,8 @@ fun CardSectionHeader(
                 ),
                 color = resolvedTint,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }
             )
         }
         trailing?.invoke()
@@ -246,6 +249,7 @@ fun DrivingAdvisoryBanner(
         shape = ExpressiveShapes.CardOuter,
         modifier = modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
             .testTag("driving_advisory_banner"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
     ) {
