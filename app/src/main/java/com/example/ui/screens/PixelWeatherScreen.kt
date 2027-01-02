@@ -44,6 +44,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
@@ -76,6 +78,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -84,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.model.SkyMood
 import com.example.data.model.WeatherSnapshot
 import com.example.data.repository.WeatherFormatters
@@ -121,6 +125,7 @@ fun PixelWeatherMobileScreen(
     onRefresh: () -> Unit,
     onToggleTheme: () -> Unit,
     onEnterAutoMode: () -> Unit,
+    onToggleFullscreen: () -> Unit = {},
     onStatusConsumed: () -> Unit,
     isLandscapeForced: Boolean = false,
     showModeToggleButton: Boolean = true,
@@ -234,10 +239,10 @@ fun PixelWeatherMobileScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .then(if (uiState.isImmersiveFullscreen) Modifier else Modifier.statusBarsPadding())
                 .displayCutoutPadding()
         ) {
-            // Unified top bar: settings gear + optional Portrait/Paysage toggle.
+            // Unified top bar: settings gear, fullscreen toggle, and optional Portrait/Paysage toggle.
             // Refresh is automatic (open, city change, every 15 min); "Réessayer" stays on the error screen only.
             Row(
                 modifier = Modifier
@@ -267,6 +272,38 @@ fun PixelWeatherMobileScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Settings,
                                 contentDescription = "Ouvrir les réglages",
+                                tint = primaryInk,
+                                modifier = Modifier.size(topIconSize)
+                            )
+                        }
+                    }
+                    FocusableHeaderSurface(
+                        shape = CircleShape,
+                        containerColor = pillBg,
+                        defaultBorderColor = pillBorder,
+                        focused = headerFocused(1),
+                        focusAccent = focusAccent
+                    ) {
+                        IconButton(
+                            onClick = {
+                                onFocusClick(AutoFocusZone.HEADER, 1)
+                                onToggleFullscreen()
+                            },
+                            modifier = Modifier.testTag("toggle_fullscreen_button")
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.isImmersiveFullscreen) {
+                                    Icons.Rounded.FullscreenExit
+                                } else {
+                                    Icons.Rounded.Fullscreen
+                                },
+                                contentDescription = stringResource(
+                                    if (uiState.isImmersiveFullscreen) {
+                                        R.string.cd_exit_fullscreen
+                                    } else {
+                                        R.string.cd_enter_fullscreen
+                                    }
+                                ),
                                 tint = primaryInk,
                                 modifier = Modifier.size(topIconSize)
                             )

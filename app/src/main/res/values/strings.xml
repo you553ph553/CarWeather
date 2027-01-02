@@ -41,4 +41,6 @@
     <string name="error_network">Impossible de récupérer la météo. Vérifiez votre connexion.</string>
     <string name="retry_label">Réessayer</string>
     <string name="no_results_city">Aucune ville trouvée</string>
+    <string name="cd_enter_fullscreen">Activer le plein écran</string>
+    <string name="cd_exit_fullscreen">Quitter le plein écran</string>
 </resources>

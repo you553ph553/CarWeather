@@ -91,6 +91,7 @@ fun MeteoAutoRootContent(
                     onRefresh = weatherViewModel::refreshSelectedCity,
                     onToggleTheme = { weatherViewModel.toggleThemeMode(isDarkTheme) },
                     onEnterAutoMode = weatherViewModel::toggleAutoCockpitMode,
+                    onToggleFullscreen = weatherViewModel::toggleImmersiveFullscreen,
                     onStatusConsumed = weatherViewModel::consumeStatusMessage,
                     isLandscapeForced = uiState.isAutoCockpitMode,
                     showModeToggleButton = !isLandscapeHeadUnit,

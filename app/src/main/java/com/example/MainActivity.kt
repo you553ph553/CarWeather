@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -16,10 +17,14 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.remote.UpdateNotificationHelper
 import com.example.input.VehicleInputNormalizer
@@ -36,10 +41,13 @@ class MainActivity : ComponentActivity() {
     private var isAutoCockpitVisible = false
     private var showExitAutoButton = true
     private var currentIsDarkTheme = true
+    private var keepImmersiveFullscreen = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        configureDisplayCutoutMode()
+        applySystemBarsVisibility(keepImmersiveFullscreen)
 
         mediaSessionManager = VehicleMediaSessionManager(this) { command, debugEvent ->
             weatherViewModel.logInputEvent(debugEvent)
@@ -55,6 +63,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by weatherViewModel.uiState.collectAsStateWithLifecycle()
+
+            SideEffect {
+                keepImmersiveFullscreen = uiState.isImmersiveFullscreen
+            }
+
+            LaunchedEffect(uiState.isImmersiveFullscreen) {
+                applySystemBarsVisibility(uiState.isImmersiveFullscreen)
+            }
 
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
@@ -163,6 +179,36 @@ class MainActivity : ComponentActivity() {
             }
         }
         return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && keepImmersiveFullscreen) {
+            applySystemBarsVisibility(immersive = true)
+        }
+    }
+
+    private fun configureDisplayCutoutMode() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+        }
+    }
+
+    private fun applySystemBarsVisibility(immersive: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (immersive) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     override fun onDestroy() {

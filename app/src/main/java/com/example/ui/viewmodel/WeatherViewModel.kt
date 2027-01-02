@@ -87,6 +87,7 @@ data class WeatherUiState(
     val errorMessage: String? = null,
     val activeModal: ActiveModal = ActiveModal.NONE,
     val isAutoCockpitMode: Boolean = false,
+    val isImmersiveFullscreen: Boolean = true,
     val selectedAutoTab: AutoNavTab = AutoNavTab.OVERVIEW,
     val autoFocus: AutoFocusState = AutoFocusState(),
     val isInputDebugEnabled: Boolean = false,
@@ -471,6 +472,10 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 activeModal = ActiveModal.NONE
             )
         }
+    }
+
+    fun toggleImmersiveFullscreen() {
+        _uiState.update { it.copy(isImmersiveFullscreen = !it.isImmersiveFullscreen) }
     }
 
     fun toggleInputDebug() {
