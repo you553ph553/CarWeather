@@ -46,76 +46,13 @@ import com.example.ui.viewmodel.AppUpdateUiState
 import com.example.ui.viewmodel.WeatherViewModel
 
 /**
- * Pixel insets reported by Android Auto's [androidx.car.app.SurfaceCallback.onVisibleAreaChanged]
- * so content adapts cleanly to Coolwalk Split View panes while the sky background stays full-bleed.
- */
-data class CarSurfaceInsets(
-    val leftPx: Int = 0,
-    val topPx: Int = 0,
-    val rightPx: Int = 0,
-    val bottomPx: Int = 0
-) {
-    val hasInsets: Boolean
-        get() = leftPx > 0 || topPx > 0 || rightPx > 0 || bottomPx > 0
-
-    companion object {
-        fun fromVisibleRect(
-            surfaceWidth: Int,
-            surfaceHeight: Int,
-            visibleLeft: Int,
-            visibleTop: Int,
-            visibleRight: Int,
-            visibleBottom: Int
-        ): CarSurfaceInsets {
-            if (surfaceWidth <= 0 || surfaceHeight <= 0) return CarSurfaceInsets()
-            val clampedLeft = visibleLeft.coerceIn(0, surfaceWidth)
-            val clampedTop = visibleTop.coerceIn(0, surfaceHeight)
-            val clampedRight = visibleRight.coerceIn(clampedLeft, surfaceWidth)
-            val clampedBottom = visibleBottom.coerceIn(clampedTop, surfaceHeight)
-            return CarSurfaceInsets(
-                leftPx = clampedLeft,
-                topPx = clampedTop,
-                rightPx = (surfaceWidth - clampedRight).coerceAtLeast(0),
-                bottomPx = (surfaceHeight - clampedBottom).coerceAtLeast(0)
-            )
-        }
-
-        /**
-         * On Android Auto [androidx.car.app.navigation.model.NavigationTemplate], `visibleArea.top`
-         * reserves the tall auto-hiding top ActionStrip band even when empty/hidden, leaving a huge
-         * wasted sky gap on short car displays (e.g., Skoda Swing 3). Drop `topPx` while preserving
-         * genuine Coolwalk side/bottom split-view margins.
-         */
-        fun fromCarVisibleRect(
-            surfaceWidth: Int,
-            surfaceHeight: Int,
-            visibleLeft: Int,
-            visibleTop: Int,
-            visibleRight: Int,
-            visibleBottom: Int
-        ): CarSurfaceInsets {
-            return fromVisibleRect(
-                surfaceWidth = surfaceWidth,
-                surfaceHeight = surfaceHeight,
-                visibleLeft = visibleLeft,
-                visibleTop = visibleTop,
-                visibleRight = visibleRight,
-                visibleBottom = visibleBottom
-            ).copy(topPx = 0)
-        }
-    }
-}
-
-/**
- * Shared root Compose UI reused identically on both the phone ([com.example.MainActivity])
- * and Android Auto's [android.app.Presentation] Surface (full screen & Coolwalk Split View).
+ * Shared root Compose UI for the phone app ([com.example.MainActivity]).
+ * Android Auto renders exclusively through native Android for Cars App Library templates.
  */
 @Composable
 fun MeteoAutoRootContent(
     weatherViewModel: WeatherViewModel,
     forceLandscapeFullScreen: Boolean = false,
-    isCarSplitViewHost: Boolean = false,
-    carSurfaceInsets: CarSurfaceInsets = CarSurfaceInsets(),
     onRequestLocationPermission: () -> Unit = {},
     onThemeChanged: (Boolean) -> Unit = {},
     onSelectedCityChanged: (cityName: String, conditionLabel: String) -> Unit = { _, _ -> }
@@ -143,18 +80,8 @@ fun MeteoAutoRootContent(
         isDarkTheme = isDarkTheme,
         displayScale = uiState.preferences.displayScale
     ) {
-        val density = LocalDensity.current
-        val safeContentPadding = with(density) {
-            PaddingValues(
-                start = carSurfaceInsets.leftPx.toDp(),
-                top = carSurfaceInsets.topPx.toDp(),
-                end = carSurfaceInsets.rightPx.toDp(),
-                bottom = carSurfaceInsets.bottomPx.toDp()
-            )
-        }
-
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isLandscapeHeadUnit = isCarSplitViewHost || forceLandscapeFullScreen || maxWidth >= 600.dp
+            val isLandscapeHeadUnit = forceLandscapeFullScreen || maxWidth >= 600.dp
             val isLandscapeActive = isLandscapeHeadUnit || uiState.isAutoCockpitMode
 
             Box(modifier = Modifier.fillMaxSize()) {
@@ -168,8 +95,6 @@ fun MeteoAutoRootContent(
                     isLandscapeForced = uiState.isAutoCockpitMode,
                     showModeToggleButton = !isLandscapeHeadUnit,
                     isInputFocusActive = isLandscapeActive,
-                    isCarHost = isCarSplitViewHost,
-                    safeContentPadding = safeContentPadding,
                     onFocusClick = weatherViewModel::setFocusState
                 )
 
@@ -179,12 +104,7 @@ fun MeteoAutoRootContent(
                     exit = fadeOut() + slideOutHorizontally { -it / 2 }
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (carSurfaceInsets.hasInsets) Modifier.padding(safeContentPadding)
-                                else Modifier
-                            )
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         SettingsOverlayScreen(
                             tempUnit = uiState.preferences.tempUnit,
@@ -227,7 +147,7 @@ fun MeteoAutoRootContent(
                             onDownloadAndInstallUpdate = weatherViewModel::downloadAndInstallUpdate,
                             onRetryInstallApk = weatherViewModel::retryInstallDownloadedApk,
                             onOpenContact = { weatherViewModel.openModal(ActiveModal.CONTACT) },
-                            isCarHost = isCarSplitViewHost,
+                            isCarHost = false,
                             onClose = weatherViewModel::closeModal
                         )
                     }
@@ -239,15 +159,10 @@ fun MeteoAutoRootContent(
                     exit = fadeOut()
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (carSurfaceInsets.hasInsets) Modifier.padding(safeContentPadding)
-                                else Modifier
-                            )
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         DeveloperContactScreen(
-                            isCarHost = isCarSplitViewHost,
+                            isCarHost = false,
                             onClose = weatherViewModel::closeModal
                         )
                     }
@@ -261,10 +176,7 @@ fun MeteoAutoRootContent(
                     exit = fadeOut(),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .then(
-                            if (carSurfaceInsets.hasInsets) Modifier.padding(safeContentPadding)
-                            else Modifier.navigationBarsPadding()
-                        )
+                        .navigationBarsPadding()
                         .padding(bottom = 18.dp, start = 16.dp, end = 16.dp)
                 ) {
                     if (availableUpdate != null) {

@@ -47,7 +47,6 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.outlined.Info
@@ -126,8 +125,6 @@ fun PixelWeatherMobileScreen(
     isLandscapeForced: Boolean = false,
     showModeToggleButton: Boolean = true,
     isInputFocusActive: Boolean = false,
-    isCarHost: Boolean = false,
-    safeContentPadding: PaddingValues = PaddingValues(0.dp),
     onFocusClick: (AutoFocusZone, Int) -> Unit = { _, _ -> }
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -237,29 +234,18 @@ fun PixelWeatherMobileScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (isCarHost) {
-                        Modifier
-                            .padding(safeContentPadding)
-                            .padding(top = 20.dp)
-                    } else {
-                        Modifier
-                            .statusBarsPadding()
-                            .displayCutoutPadding()
-                            .padding(safeContentPadding)
-                    }
-                )
+                .statusBarsPadding()
+                .displayCutoutPadding()
         ) {
-            // Unified top bar — phone keeps the exact classic bar; Android Auto moves controls
-            // inline at top-left so both columns fill the full height including the former ActionStrip band.
-            if (!isCarHost) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+            // Unified top bar: settings gear + optional Portrait/Paysage toggle.
+            // Refresh is automatic (open, city change, every 15 min); "Réessayer" stays on the error screen only.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Start
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -313,109 +299,6 @@ fun PixelWeatherMobileScreen(
                                     color = primaryInk
                                 )
                             }
-                        }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FocusableHeaderSurface(
-                        shape = CircleShape,
-                        containerColor = pillBg,
-                        defaultBorderColor = pillBorder,
-                        focused = headerFocused(2),
-                        focusAccent = focusAccent
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onFocusClick(AutoFocusZone.HEADER, 2)
-                                onRefresh()
-                            },
-                            modifier = Modifier.testTag("refresh_weather_button")
-                        ) {
-                            if (uiState.isRefreshing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = primaryInk,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Actualiser la météo",
-                                    tint = primaryInk,
-                                    modifier = Modifier.size(topIconSize)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            }
-
-            val inlineCarControls: @Composable (cityName: String, isCurrentLocation: Boolean) -> Unit = { cityName, isCurrentLocation ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FocusableHeaderSurface(
-                        shape = CircleShape,
-                        containerColor = pillBg,
-                        defaultBorderColor = pillBorder,
-                        focused = headerFocused(0),
-                        focusAccent = focusAccent
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onFocusClick(AutoFocusZone.HEADER, 0)
-                                onOpenModal(ActiveModal.SETTINGS)
-                            },
-                            modifier = Modifier.testTag("open_settings_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = "Ouvrir les réglages",
-                                tint = primaryInk,
-                                modifier = Modifier.size(topIconSize)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .weight(1f, fill = false)
-                            .clip(ExpressiveShapes.Pill)
-                            .clickable {
-                                onFocusClick(AutoFocusZone.HEADER, 0)
-                                onOpenModal(ActiveModal.CITIES)
-                            }
-                            .testTag("car_city_pill_button"),
-                        shape = ExpressiveShapes.Pill,
-                        color = if (isDark) Color(0x2EFFFFFF) else Color(0xA6FFFFFF),
-                        border = BorderStroke(1.dp, if (isDark) Color(0x38FFFFFF) else Color(0x33122A4A))
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isCurrentLocation) Icons.Rounded.MyLocation else Icons.Rounded.LocationOn,
-                                contentDescription = null,
-                                tint = palette.accentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = cityName,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = OutfitFontFamily,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = primaryInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
@@ -473,14 +356,9 @@ fun PixelWeatherMobileScreen(
                 else -> {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val paneWidth = maxWidth
-                        val isSplitCompact = if (isCarHost) {
-                            paneWidth < 500.dp || maxHeight < 240.dp
-                        } else {
-                            maxHeight < 340.dp || (paneWidth < 460.dp && maxHeight < 520.dp)
-                        }
+                        val isSplitCompact = maxHeight < 340.dp || (paneWidth < 460.dp && maxHeight < 520.dp)
                         val isTwoColumnLandscape = !isSplitCompact && (
-                            isLandscapeForced ||
-                                (if (isCarHost) paneWidth >= 500.dp && maxHeight >= 240.dp else paneWidth >= 560.dp && maxHeight >= 340.dp)
+                            isLandscapeForced || (paneWidth >= 560.dp && maxHeight >= 340.dp)
                             )
                         val isCompactHeight = isTwoColumnLandscape && maxHeight < 460.dp
                         val isNarrowSplit = isTwoColumnLandscape && paneWidth < 740.dp
@@ -500,11 +378,6 @@ fun PixelWeatherMobileScreen(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                if (isCarHost) {
-                                    item {
-                                        inlineCarControls(snapshot.city.name, snapshot.city.isCurrentLocation)
-                                    }
-                                }
                                 item {
                                     FocusableSectionContainer(
                                         focused = contentFocused(0),
@@ -524,7 +397,7 @@ fun PixelWeatherMobileScreen(
                                                 tempLineHeight = if (paneWidth < 360.dp) 54.sp else 64.sp,
                                                 haloSize = if (paneWidth < 360.dp) 74.dp else 86.dp,
                                                 iconSize = if (paneWidth < 360.dp) 56.dp else 64.dp,
-                                                showCityPill = !isCarHost,
+                                                showCityPill = true,
                                                 onOpenCities = {
                                                     onFocusClick(AutoFocusZone.CONTENT, 0)
                                                     onOpenModal(ActiveModal.CITIES)
@@ -608,25 +481,21 @@ fun PixelWeatherMobileScreen(
                             val colSpacing = if (isNarrowSplit) 10.dp else 14.dp
                             val sidePadding = if (isNarrowSplit) 10.dp else 14.dp
                             val heroTempSize = when {
-                                isCompactHeight && isCarHost -> 84.sp
                                 isNarrowSplit -> 86.sp
                                 isCompactHeight -> 98.sp
                                 else -> 116.sp
                             }
                             val heroLineHeight = when {
-                                isCompactHeight && isCarHost -> 76.sp
                                 isNarrowSplit -> 80.sp
                                 isCompactHeight -> 90.sp
                                 else -> 106.sp
                             }
                             val heroHalo = when {
-                                isCompactHeight && isCarHost -> 100.dp
                                 isNarrowSplit -> 100.dp
                                 isCompactHeight -> 116.dp
                                 else -> 136.dp
                             }
                             val heroIcon = when {
-                                isCompactHeight && isCarHost -> 76.dp
                                 isNarrowSplit -> 76.dp
                                 isCompactHeight -> 88.dp
                                 else -> 102.dp
@@ -638,19 +507,16 @@ fun PixelWeatherMobileScreen(
                                     .padding(horizontal = sidePadding),
                                 horizontalArrangement = Arrangement.spacedBy(colSpacing)
                             ) {
-                                // Left column: Inline car controls (on Android Auto) + Hero weather summary + Driving advisory
+                                // Left column: Hero weather summary + Driving advisory
                                 Column(
                                     modifier = Modifier
                                         .weight(if (isNarrowSplit) 0.42f else 0.44f)
                                         .fillMaxHeight()
                                         .verticalScroll(rememberScrollState())
-                                        .then(if (isCarHost) Modifier else Modifier.navigationBarsPadding())
-                                        .padding(bottom = if (isCarHost) 10.dp else 18.dp),
+                                        .navigationBarsPadding()
+                                        .padding(bottom = 18.dp),
                                     verticalArrangement = Arrangement.spacedBy(if (isNarrowSplit || isCompactHeight) 6.dp else 12.dp)
                                 ) {
-                                    if (isCarHost) {
-                                        inlineCarControls(snapshot.city.name, snapshot.city.isCurrentLocation)
-                                    }
                                     FocusableSectionContainer(
                                         focused = contentFocused(0),
                                         focusAccent = focusAccent,
@@ -669,7 +535,7 @@ fun PixelWeatherMobileScreen(
                                                 tempLineHeight = heroLineHeight,
                                                 haloSize = heroHalo,
                                                 iconSize = heroIcon,
-                                                showCityPill = !isCarHost,
+                                                showCityPill = true,
                                                 onOpenCities = {
                                                     onFocusClick(AutoFocusZone.CONTENT, 0)
                                                     onOpenModal(ActiveModal.CITIES)
@@ -697,7 +563,7 @@ fun PixelWeatherMobileScreen(
                                     modifier = Modifier
                                         .weight(0.56f)
                                         .fillMaxHeight(),
-                                    contentPadding = PaddingValues(top = 2.dp, bottom = if (isCarHost) 12.dp else 28.dp),
+                                    contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
                                     verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 8.dp else 10.dp)
                                 ) {
                                     item {

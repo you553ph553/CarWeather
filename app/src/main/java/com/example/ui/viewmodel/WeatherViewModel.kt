@@ -23,12 +23,14 @@ import com.example.data.remote.UpdateNotificationHelper
 import com.example.data.repository.WeatherRepository
 import com.example.input.InputDebugEvent
 import com.example.input.VehicleCommand
+import com.example.car.WeatherCarFormatter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class ActiveModal {
@@ -117,6 +119,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     private var searchJob: Job? = null
     private var updateDownloadJob: Job? = null
+    private var activeWeatherJob: Job? = null
     private var hasAutoCheckedUpdate: Boolean = false
     private var pendingAutoInstallFromNotification: Boolean = false
 
@@ -151,12 +154,19 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+        viewModelScope.launch {
+            while (isActive) {
+                delay(WeatherCarFormatter.AUTO_REFRESH_INTERVAL_MS)
+                refreshSelectedCity()
+            }
+        }
     }
 
     fun hasLocationPermission(): Boolean = locationHelper.hasLocationPermission()
 
     fun loadCityWeather(city: SavedCity, forceRefresh: Boolean) {
-        viewModelScope.launch {
+        activeWeatherJob?.cancel()
+        activeWeatherJob = viewModelScope.launch {
             val hasExisting = _uiState.value.snapshots.containsKey(city.id)
             _uiState.update {
                 it.copy(
